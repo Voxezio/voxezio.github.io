@@ -1,60 +1,226 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Voxezio</title>
-<style>
-  body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background-color: #121212;
-    color: #eee;
-  }
-
-  /* Navbar */
-  .navbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background-color: #1f1f1f;
-    padding: 10px 20px;
-  }
-
-  .navbar a {
-    color: #eee;
-    text-decoration: none;
-    margin: 0 10px;
-    transition: color 0.3s;
-  }
-
-  .navbar a:hover {
-    color: #1abc9c;
-  }
-
-  .navbar .logo {
-    font-weight: bold;
-    font-size: 1.2em;
-  }
-
-  /* Контент */
-  .content {
-    padding: 20px;
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voxezio — Личная страница</title>
+  <meta name="description" content="Личная страница Voxezio: проекты, эксперименты и интерактивный текстовый квест." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="script.js"></script>
 </head>
 <body>
-
-<div class="navbar">
-  <div class="logo">Voxezio</div>
-  <div class="links">
-    <a href="https://voxezio.github.io/">Главная</a>
+  <!-- Ambient Background -->
+  <div class="bg-effects" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
   </div>
-</div>
 
-<div class="content">
-  <a href="textquest">Текстовая игра</a>
-</div>
+  <!-- Navbar -->
+  <div class="navbar-wrap">
+    <nav class="navbar" aria-label="Основная навигация">
+      <a href="#top" class="logo">
+        <span class="logo-dot" aria-hidden="true"></span>
+        <span>Voxezio</span>
+      </a>
 
+      <button
+        id="menu-toggle"
+        class="menu-toggle"
+        type="button"
+        aria-label="Открыть меню"
+        aria-expanded="false"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <ul id="nav-links" class="nav-links">
+        <li><a href="#top">Главная</a></li>
+        <li><a href="#projects">Проекты</a></li>
+        <li><a href="#about">О себе</a></li>
+        <li><a href="textquest" class="nav-cta">Текстовый квест</a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <main id="top" class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <div class="badge">
+            <span>~/voxezio.github.io</span>
+          </div>
+          <h1 class="hero-title">
+            Привет, я <span class="gradient-text">Voxezio</span>
+          </h1>
+          <p class="hero-subtitle">
+            Создаю интерактивные веб-проекты, экспериментирую с кодом и собираю уютные текстовые миры. Добро пожаловать в моё цифровое пространство.
+          </p>
+          <div class="hero-actions">
+            <a href="textquest" class="btn btn-primary">
+              <span>Играть в квест</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+            </a>
+            <a href="https://github.com/voxezio" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+              </svg>
+              <span>GitHub</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="terminal-card" aria-label="Профиль разработчика">
+          <div class="terminal-header">
+            <div class="terminal-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <span class="terminal-title">voxezio — bash</span>
+          </div>
+          <div class="terminal-body">
+            <div class="t-line">
+              <span class="t-prompt">$</span>
+              <span class="t-cmd">cat profile.json</span>
+            </div>
+            <div class="t-out">
+              {<br />
+              &nbsp;&nbsp;<span class="t-key">"name"</span>: <span class="t-val">"Voxezio"</span>,<br />
+              &nbsp;&nbsp;<span class="t-key">"focus"</span>: <span class="t-val">"Web, Games &amp; Tools"</span>,<br />
+              &nbsp;&nbsp;<span class="t-key">"featured"</span>: <span class="t-val">"./textquest"</span>,<br />
+              &nbsp;&nbsp;<span class="t-key">"status"</span>: <span class="t-val">"online &amp; building"</span><br />
+              }
+            </div>
+            <div class="t-line" style="margin-top: 12px;">
+              <span class="t-prompt">$</span>
+              <span class="t-cursor" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Projects -->
+    <section id="projects" class="section reveal">
+      <div class="section-header">
+        <div class="section-label">// Проекты</div>
+        <h2 class="section-title">Избранное</h2>
+      </div>
+
+      <div class="bento-grid">
+        <article class="card col-12 quest-card">
+          <div class="quest-info">
+            <div class="quest-badge">★ FEATURED QUEST</div>
+            <h3>Текстовый квест</h3>
+            <p>
+              Интерактивная текстовая игра прямо в браузере: выбирай действия, исследуй сцены, сохраняй прогресс и загружай собственные JSON-истории.
+            </p>
+            <div class="tags">
+              <span class="tag">HTML / CSS / JS</span>
+              <span class="tag">JSON Engine</span>
+              <span class="tag">Сохранения</span>
+            </div>
+          </div>
+          <div class="quest-action">
+            <a href="textquest" class="btn btn-primary">
+              <span>Запустить квест</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </a>
+          </div>
+        </article>
+
+        <article class="card col-6">
+          <h3>voxezio.github.io</h3>
+          <p>
+            Персональная витрина и хаб для моих веб-экспериментов, утилит и мини-игр на GitHub Pages.
+          </p>
+          <a href="https://github.com/voxezio/voxezio.github.io" target="_blank" rel="noopener noreferrer" class="card-link">
+            <span>Открыть репозиторий</span>
+            <span>→</span>
+          </a>
+        </article>
+
+        <article class="card col-6">
+          <h3>Другие репозитории</h3>
+          <p>
+            Код, пет-проекты, наработки и свежие идеи — всё, над чем я работаю на GitHub.
+          </p>
+          <a href="https://github.com/voxezio?tab=repositories" target="_blank" rel="noopener noreferrer" class="card-link">
+            <span>Смотреть на GitHub</span>
+            <span>→</span>
+          </a>
+        </article>
+      </div>
+    </section>
+
+    <!-- About & Vibe -->
+    <section id="about" class="section reveal">
+      <div class="section-header">
+        <div class="section-label">// О себе</div>
+        <h2 class="section-title">Стек и вайб</h2>
+      </div>
+
+      <div class="bento-grid">
+        <div class="card col-7">
+          <h3>Инструменты и интересы</h3>
+          <p>
+            Люблю чистые интерфейсы, быстрые статические сайты, игровые механики и автоматизацию рутины.
+          </p>
+          <div class="stack-list">
+            <span class="stack-pill">HTML5 &amp; CSS3</span>
+            <span class="stack-pill">JavaScript</span>
+            <span class="stack-pill">Python</span>
+            <span class="stack-pill">Git &amp; GitHub</span>
+            <span class="stack-pill">GameDev</span>
+            <span class="stack-pill">UI / UX</span>
+          </div>
+        </div>
+
+        <div id="xp-card" class="card col-5 pixel-card" role="button" tabindex="0" title="Нажми, чтобы получить XP">
+          <div>
+            <div class="pixel-title">MINECRAFT VIBES</div>
+            <p style="margin-bottom: 8px;">
+              Маленькая пасхалка со шрифтом из корневой папки. Кликай по карточке, чтобы качать уровень!
+            </p>
+          </div>
+          <div>
+            <div class="xp-bar">
+              <div id="xp-fill" class="xp-fill"></div>
+            </div>
+            <div class="xp-meta">
+              <span id="xp-level">LVL 1</span>
+              <span id="xp-counter">35 / 100 XP</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Voxezio</span>
+      <div class="footer-links">
+        <a href="textquest">Текстовый квест</a>
+        <a href="https://github.com/voxezio" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#top">Наверх ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
