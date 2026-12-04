@@ -43,6 +43,7 @@
         <li><a href="#top">Главная</a></li>
         <li><a href="#projects">Проекты</a></li>
         <li><a href="#releases">Релизы</a></li>
+        <li><a href="#activity">Активность</a></li>
         <li><a href="#models">3D Модели</a></li>
         <li><a href="#about">Инвентарь</a></li>
         <li><a href="https://voxezio.github.io/quest/" class="nav-quest">Текстовый квест</a></li>
@@ -226,6 +227,70 @@
         <div id="releases-list" class="releases-list" aria-live="polite">
           <div class="releases-empty">Подключаемся к GitHub API...</div>
         </div>
+      </div>
+    </section>
+
+    <!-- User Activity & Stats Panel -->
+    <section id="activity" class="section scroll-3d" data-depth="1.15">
+      <div class="section-header">
+        <div class="section-tag">&gt; ПАНЕЛЬ АКТИВНОСТИ</div>
+        <h2 class="section-title">Пульс GitHub</h2>
+      </div>
+
+      <div class="bento-grid">
+        <!-- Latest Update in Latest Repo -->
+        <article class="mc-panel tilt-card col-7 activity-latest-panel">
+          <div class="activity-head">
+            <span class="advancement-badge">⚡ Последнее обновление</span>
+            <button id="activity-refresh" class="slot-btn activity-refresh-btn" type="button" title="Обновить активность">
+              ↻ Обновить
+            </button>
+          </div>
+
+          <div id="latest-repo-box" class="latest-repo-box">
+            <div class="latest-repo-title">Загрузка последнего репозитория...</div>
+            <p class="latest-commit-msg">Получаем данные из GitHub API...</p>
+          </div>
+        </article>
+
+        <!-- Public Stats: Commits, Issues, Comments, Repos -->
+        <article class="mc-panel tilt-card col-5 activity-stats-panel">
+          <h3>Публичная статистика</h3>
+          <div class="activity-stats-grid">
+            <div class="activity-stat-card stat-commits">
+              <span class="activity-stat-val" id="stat-commits">—</span>
+              <span class="activity-stat-label">Коммиты</span>
+            </div>
+            <div class="activity-stat-card stat-issues">
+              <span class="activity-stat-val" id="stat-issues">—</span>
+              <span class="activity-stat-label">Issues</span>
+            </div>
+            <div class="activity-stat-card stat-comments">
+              <span class="activity-stat-val" id="stat-comments">—</span>
+              <span class="activity-stat-label">Комментарии</span>
+            </div>
+            <div class="activity-stat-card stat-repos">
+              <span class="activity-stat-val" id="stat-repos">—</span>
+              <span class="activity-stat-label">Репозитории</span>
+            </div>
+          </div>
+          <div id="activity-stats-note" class="activity-stats-note">Подсчёт по публичным репозиториям</div>
+        </article>
+
+        <!-- Decorative Activity Heatmap & Recent Feed -->
+        <article class="mc-panel col-12 activity-feed-panel">
+          <div class="activity-feed-top">
+            <div>
+              <h3>Лента активности (14 дней)</h3>
+              <p class="activity-feed-sub">Пиксельная карта коммитов и последние публичные события</p>
+            </div>
+            <div id="activity-heatmap" class="activity-heatmap" aria-label="Карта активности за 14 дней"></div>
+          </div>
+
+          <div id="activity-feed-list" class="activity-feed-list" aria-live="polite">
+            <div class="releases-empty">Загрузка ленты активности...</div>
+          </div>
+        </article>
       </div>
     </section>
 

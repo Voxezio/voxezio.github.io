@@ -1139,6 +1139,317 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchAllReleases(false);
   }
 
+  /* =========================================================
+   * 9. GitHub Activity Panel, Latest Update & Public Stats
+   * ========================================================= */
+  const ACTIVITY_CACHE_KEY = 'voxezio_activity_cache_v1';
+  const latestRepoBoxEl = document.getElementById('latest-repo-box');
+  const activityFeedEl = document.getElementById('activity-feed-list');
+  const activityHeatmapEl = document.getElementById('activity-heatmap');
+  const activityRefreshBtn = document.getElementById('activity-refresh');
+  const statCommitsEl = document.getElementById('stat-commits');
+  const statIssuesEl = document.getElementById('stat-issues');
+  const statCommentsEl = document.getElementById('stat-comments');
+  const statReposEl = document.getElementById('stat-repos');
+  let activityRefreshTimer = null;
+
+  const formatDateTime = (isoOrMs) => {
+    const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs);
+    if (!ms) return '—';
+    return new Date(ms).toLocaleString('ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const renderActivityPanel = (data) => {
+    if (statCommitsEl) statCommitsEl.textContent = String(data.totalCommits);
+    if (statIssuesEl) statIssuesEl.textContent = String(data.totalIssues);
+    if (statCommentsEl) statCommentsEl.textContent = String(data.totalComments);
+    if (statReposEl) statReposEl.textContent = String(data.totalRepos);
+
+    if (latestRepoBoxEl) {
+      latestRepoBoxEl.innerHTML = '';
+      if (data.latestRepo) {
+        const titleDiv = document.createElement('div');
+        titleDiv.className = 'latest-repo-title';
+        const repoLink = document.createElement('a');
+        repoLink.href = data.latestRepo.htmlUrl;
+        repoLink.target = '_blank';
+        repoLink.rel = 'noopener noreferrer';
+        repoLink.textContent = `${GITHUB_USER}/${data.latestRepo.name}`;
+        titleDiv.appendChild(repoLink);
+
+        const msgP = document.createElement('p');
+        msgP.className = 'latest-commit-msg';
+        msgP.textContent = data.latestRepo.commitMessage || 'Обновление репозитория';
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'latest-meta-row';
+
+        if (data.latestRepo.commitSha) {
+          const shaLink = document.createElement('a');
+          shaLink.className = 'latest-sha-pill';
+          shaLink.href = data.latestRepo.commitUrl;
+          shaLink.target = '_blank';
+          shaLink.rel = 'noopener noreferrer';
+          shaLink.textContent = `#${data.latestRepo.commitSha}`;
+          metaRow.appendChild(shaLink);
+        }
+
+        if (data.latestRepo.language) {
+          const langTag = document.createElement('span');
+          langTag.className = 'mc-tag';
+          langTag.textContent = data.latestRepo.language;
+          metaRow.appendChild(langTag);
+        }
+
+        const timeSpan = document.createElement('span');
+        timeSpan.textContent = `Обновлено: ${formatDateTime(data.latestRepo.updatedAt)}`;
+        metaRow.appendChild(timeSpan);
+
+        latestRepoBoxEl.append(titleDiv, msgP, metaRow);
+      } else {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'releases-empty';
+        emptyDiv.textContent = 'Публичные репозитории не найдены.';
+        latestRepoBoxEl.appendChild(emptyDiv);
+      }
+    }
+
+    if (activityHeatmapEl) {
+      activityHeatmapEl.innerHTML = '';
+      const counts = data.heatmap || [];
+      const maxCount = Math.max(1, ...counts.map((d) => d.count));
+      counts.forEach((day) => {
+        const cell = document.createElement('div');
+        let lvl = 0;
+        if (day.count > 0) {
+          const ratio = day.count / maxCount;
+          lvl = ratio > 0.75 ? 4 : ratio > 0.5 ? 3 : ratio > 0.25 ? 2 : 1;
+        }
+        cell.className = `heat-cell${lvl ? ` lvl-${lvl}` : ''}`;
+        cell.title = `${day.label}: ${day.count} активн.`;
+        activityHeatmapEl.appendChild(cell);
+      });
+    }
+
+    if (activityFeedEl) {
+      activityFeedEl.innerHTML = '';
+      if (!data.feed || !data.feed.length) {
+        const empty = document.createElement('div');
+        empty.className = 'releases-empty';
+        empty.textContent = 'Недавняя публичная активность пока отсутствует.';
+        activityFeedEl.appendChild(empty);
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      data.feed.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'activity-item';
+
+        const main = document.createElement('div');
+        main.className = 'activity-item-main';
+
+        const icon = document.createElement('span');
+        icon.className = 'activity-item-icon';
+        icon.textContent = item.icon;
+
+        const text = document.createElement('div');
+        text.className = 'activity-item-text';
+
+        const repoSpan = document.createElement('span');
+        repoSpan.className = 'activity-item-repo';
+        repoSpan.textContent = `[${item.repo}]`;
+        text.appendChild(repoSpan);
+        text.appendChild(document.createTextNode(item.text));
+
+        main.append(icon, text);
+
+        const time = document.createElement('span');
+        time.className = 'activity-item-time';
+        time.textContent = formatDateTime(item.dateMs);
+
+        row.append(main, time);
+        frag.appendChild(row);
+      });
+      activityFeedEl.appendChild(frag);
+    }
+  };
+
+  const scheduleActivityRefresh = (lastTs) => {
+    clearTimeout(activityRefreshTimer);
+    const remaining = Math.max(1000, RELEASES_CACHE_TTL - (Date.now() - lastTs));
+    activityRefreshTimer = setTimeout(() => fetchActivityData(true), remaining);
+  };
+
+  const fetchActivityData = async (forceRefresh = false) => {
+    if (!latestRepoBoxEl && !activityFeedEl) return;
+
+    let staleCache = null;
+    try {
+      const raw = localStorage.getItem(ACTIVITY_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.data) staleCache = parsed;
+      }
+    } catch (_) {
+      // Ignore cache parse errors
+    }
+
+    if (!forceRefresh && staleCache && Date.now() - staleCache.ts < RELEASES_CACHE_TTL) {
+      renderActivityPanel(staleCache.data);
+      scheduleActivityRefresh(staleCache.ts);
+      return;
+    }
+
+    try {
+      const reposRes = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?type=public&per_page=100&sort=pushed`);
+      if (!reposRes.ok) throw new Error(`GitHub API HTTP ${reposRes.status}`);
+      const repos = await reposRes.json();
+
+      const targetRepos = repos.slice(0, 15);
+      const repoDetails = await Promise.all(
+        targetRepos.map(async (repo) => {
+          const base = `https://api.github.com/repos/${GITHUB_USER}/${encodeURIComponent(repo.name)}`;
+          const [commitsRes, issuesRes, commentsRes] = await Promise.all([
+            fetch(`${base}/commits?per_page=100`).catch(() => null),
+            fetch(`${base}/issues?state=all&per_page=100`).catch(() => null),
+            fetch(`${base}/comments?per_page=100`).catch(() => null)
+          ]);
+
+          const commits = commitsRes && commitsRes.ok ? await commitsRes.json() : [];
+          const issuesRaw = issuesRes && issuesRes.ok ? await issuesRes.json() : [];
+          const commitComments = commentsRes && commentsRes.ok ? await commentsRes.json() : [];
+
+          const issues = Array.isArray(issuesRaw) ? issuesRaw.filter((it) => !it.pull_request) : [];
+          const issueCommentsCount = issues.reduce((sum, it) => sum + (it.comments || 0), 0);
+
+          return {
+            repo,
+            commits: Array.isArray(commits) ? commits : [],
+            issues,
+            commitCommentsCount: Array.isArray(commitComments) ? commitComments.length : 0,
+            issueCommentsCount
+          };
+        })
+      );
+
+      let totalCommits = 0;
+      let totalIssues = 0;
+      let totalComments = 0;
+      const feedItems = [];
+      const dayBuckets = {};
+
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000);
+        const key = d.toISOString().slice(0, 10);
+        dayBuckets[key] = {
+          key,
+          label: d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }),
+          count: 0
+        };
+      }
+
+      repoDetails.forEach((detail) => {
+        totalCommits += detail.commits.length;
+        totalIssues += detail.issues.length;
+        totalComments += detail.issueCommentsCount + detail.commitCommentsCount;
+
+        detail.commits.forEach((c) => {
+          const iso = c.commit?.author?.date || c.commit?.committer?.date;
+          const dateMs = iso ? Date.parse(iso) : 0;
+          if (iso) {
+            const key = iso.slice(0, 10);
+            if (dayBuckets[key]) dayBuckets[key].count += 1;
+          }
+          feedItems.push({
+            icon: '◆',
+            repo: detail.repo.name,
+            text: (c.commit?.message || 'Коммит').split('\n')[0],
+            dateMs
+          });
+        });
+
+        detail.issues.forEach((iss) => {
+          const dateMs = iss.created_at ? Date.parse(iss.created_at) : 0;
+          if (iss.created_at) {
+            const key = iss.created_at.slice(0, 10);
+            if (dayBuckets[key]) dayBuckets[key].count += 1;
+          }
+          feedItems.push({
+            icon: '!',
+            repo: detail.repo.name,
+            text: `Issue #${iss.number}: ${iss.title}`,
+            dateMs
+          });
+        });
+      });
+
+      feedItems.sort((a, b) => b.dateMs - a.dateMs);
+
+      const newestDetail = repoDetails[0];
+      const newestCommit = newestDetail && newestDetail.commits[0];
+      const latestRepo = newestDetail
+        ? {
+            name: newestDetail.repo.name,
+            htmlUrl: newestDetail.repo.html_url,
+            language: newestDetail.repo.language,
+            updatedAt: newestCommit?.commit?.author?.date || newestDetail.repo.pushed_at,
+            commitMessage: newestCommit ? newestCommit.commit.message.split('\n')[0] : newestDetail.repo.description,
+            commitSha: newestCommit ? newestCommit.sha.slice(0, 7) : '',
+            commitUrl: newestCommit ? newestCommit.html_url : newestDetail.repo.html_url
+          }
+        : null;
+
+      const payload = {
+        totalCommits,
+        totalIssues,
+        totalComments,
+        totalRepos: repos.length,
+        latestRepo,
+        heatmap: Object.values(dayBuckets),
+        feed: feedItems.slice(0, 20)
+      };
+
+      const now = Date.now();
+      try {
+        localStorage.setItem(ACTIVITY_CACHE_KEY, JSON.stringify({ ts: now, data: payload }));
+      } catch (_) {
+        // Ignore storage quota errors
+      }
+
+      renderActivityPanel(payload);
+      scheduleActivityRefresh(now);
+    } catch (err) {
+      console.error(err);
+      if (staleCache) {
+        renderActivityPanel(staleCache.data);
+        scheduleActivityRefresh(Date.now());
+        return;
+      }
+      if (activityFeedEl) {
+        activityFeedEl.innerHTML = '';
+        const errBox = document.createElement('div');
+        errBox.className = 'releases-empty';
+        errBox.textContent = `Не удалось загрузить активность (${err.message}).`;
+        activityFeedEl.appendChild(errBox);
+      }
+    }
+  };
+
+  if (latestRepoBoxEl || activityFeedEl) {
+    activityRefreshBtn?.addEventListener('click', () => {
+      fetchActivityData(true);
+      showToast('Активность обновлена');
+    });
+    fetchActivityData(false);
+  }
+
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
 });
