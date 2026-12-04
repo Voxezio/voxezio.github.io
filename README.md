@@ -4,5 +4,7 @@
 
 ## Лицензии
 
-- **Код сайта:** распространяется по лицензии, указанной в файле [LICENSE](LICENSE).
-- **Иконка GitHub (`github_icon.png`):** из бесплатного набора *Social Icons Pack* от **Boxpix Studio** — условия использования и контакты автора указаны в [ICONS_LICENSE.txt](ICONS_LICENSE.txt).
+Все файлы лицензий собраны в папке [`licenses/`](licenses/):
+
+- **Код сайта:** [PROJECT_LICENSE.txt](licenses/PROJECT_LICENSE.txt) (также [LICENSE](LICENSE)).
+- **Иконка GitHub (`github_icon.png`):** из бесплатного набора *Social Icons Pack* от **Boxpix Studio** — [ICONS_LICENSE.txt](licenses/ICONS_LICENSE.txt).
