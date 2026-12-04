@@ -377,6 +377,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (xpLevelEl) xpLevelEl.textContent = `${currentPart} / ${totalParts}`;
     if (xpProgressEl) xpProgressEl.style.width = `${Math.max(0, Math.min(100, progressPct)).toFixed(2)}%`;
+
+    // Keep XP bar pinned at screen bottom, but dock it cleanly above footer when footer appears
+    const xpHudEl = document.querySelector('.xp-hud');
+    const footerEl = document.querySelector('.footer');
+    if (xpHudEl && footerEl) {
+      const footerTop = footerEl.getBoundingClientRect().top;
+      if (footerTop < vh) {
+        const baseBottom = window.innerWidth <= 680 ? 10 : 14;
+        const footerVisible = vh - footerTop;
+        xpHudEl.style.bottom = `${Math.max(baseBottom, footerVisible + 12).toFixed(1)}px`;
+      } else {
+        xpHudEl.style.bottom = '';
+      }
+    }
   };
 
   updateScrollSegments();
@@ -396,34 +410,81 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* =========================================================
-   * 6. 3D Parallax Canvas & 3D Scroll Loop
+   * 6. Three.js WebGL 3D Cubes Background & Animation Loop
    * ========================================================= */
   const canvas = document.getElementById('mc-bg-canvas');
-  const ctx = canvas ? canvas.getContext('2d') : null;
-  const particles = [];
-  const particleColors = ['#55ff55', '#55ffff', '#ffaa00', '#c084fc', '#4caf50'];
+  let threeScene = null;
+  let threeCamera = null;
+  let threeRenderer = null;
+  const threeBlocks = [];
 
-  const resizeCanvas = () => {
-    if (!canvas) return;
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-  };
+  if (canvas && typeof THREE !== 'undefined') {
+    threeScene = new THREE.Scene();
+    threeScene.fog = new THREE.FogExp2(0x0b0d10, 0.042);
 
-  if (canvas && ctx) {
-    resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
+    threeCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    threeCamera.position.z = 16;
 
-    const particleCount = window.innerWidth <= 680 ? 35 : 65;
-    for (let i = 0; i < particleCount; i++) {
-      particles.push({
-        x: (Math.random() - 0.5) * 2000,
-        y: (Math.random() - 0.5) * 2000,
-        z: Math.random() * 1400 + 100,
-        size: Math.random() * 14 + 6,
-        color: particleColors[i % particleColors.length],
-        speed: Math.random() * 0.6 + 0.2
+    threeRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    threeRenderer.setSize(window.innerWidth, window.innerHeight);
+    threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    threeScene.add(new THREE.AmbientLight(0xffffff, 0.65));
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight.position.set(8, 12, 10);
+    threeScene.add(dirLight);
+
+    const emeraldLight = new THREE.PointLight(0x55ff55, 1.5, 45);
+    emeraldLight.position.set(7, 6, 8);
+    threeScene.add(emeraldLight);
+
+    const aquaLight = new THREE.PointLight(0x55ffff, 1.3, 45);
+    aquaLight.position.set(-7, -5, 8);
+    threeScene.add(aquaLight);
+
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+    const blockColors = [0x4caf50, 0x38bdf8, 0xffaa00, 0xa855f7, 0xef4444];
+    const blockCount = window.innerWidth <= 680 ? 24 : 44;
+
+    for (let i = 0; i < blockCount; i++) {
+      const colorHex = blockColors[i % blockColors.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        roughness: 0.45,
+        metalness: 0.25
+      });
+
+      const mesh = new THREE.Mesh(boxGeo, mat);
+
+      const scale = Math.random() * 0.8 + 0.5;
+      mesh.scale.set(scale, scale, scale);
+
+      const baseY = (Math.random() - 0.5) * 24;
+      mesh.position.set(
+        (Math.random() - 0.5) * 32,
+        baseY,
+        Math.random() * 38 - 24
+      );
+      mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+
+      threeScene.add(mesh);
+      threeBlocks.push({
+        mesh,
+        baseY,
+        speed: Math.random() * 0.025 + 0.012,
+        vrx: (Math.random() - 0.5) * 0.012,
+        vry: (Math.random() - 0.5) * 0.016
       });
     }
+
+    window.addEventListener('resize', () => {
+      if (!threeCamera || !threeRenderer) return;
+      threeCamera.aspect = window.innerWidth / window.innerHeight;
+      threeCamera.updateProjectionMatrix();
+      threeRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
   }
 
   let lastScrollY = window.scrollY;
@@ -435,9 +496,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const scrollY = window.scrollY;
     const vh = window.innerHeight;
-    const deltaScroll = Math.abs(scrollY - lastScrollY);
+    const deltaScroll = scrollY - lastScrollY;
     lastScrollY = scrollY;
-    scrollVelocity = Math.min(28, scrollVelocity * 0.88 + deltaScroll * 0.25);
+    scrollVelocity = Math.max(-28, Math.min(28, scrollVelocity * 0.88 + deltaScroll * 0.35));
 
     // Update Hero 3D Rig (calm isometric levitation + breathing sway)
     if (heroRig && !prefersReducedMotion) {
@@ -466,34 +527,26 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // 3D Parallax Pixel Voxel Background with seamless Y wrapping & scroll warp-zoom
-    if (canvas && ctx) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const cx = canvas.width / 2 + (smoothMouseX - 0.5) * -140;
-      const cy = canvas.height / 2 + (smoothMouseY - 0.5) * -140;
+    // Three.js WebGL 3D Cubes with mouse parallax, forward drift & bidirectional scroll depth
+    if (threeRenderer && threeScene && threeCamera) {
+      threeCamera.position.x = (smoothMouseX - 0.5) * 3.5;
+      threeCamera.position.y = (smoothMouseY - 0.5) * -2.5;
+      threeCamera.lookAt(0, 0, 0);
 
-      particles.forEach((p) => {
+      threeBlocks.forEach((b) => {
         if (!prefersReducedMotion) {
-          p.z -= p.speed + scrollVelocity * 0.9;
-          if (p.z <= 20) p.z = 1500;
+          b.mesh.position.z += b.speed + scrollVelocity * 0.045;
+          if (b.mesh.position.z > 14) b.mesh.position.z = -24;
+          else if (b.mesh.position.z < -24) b.mesh.position.z = 14;
+
+          b.mesh.rotation.x += b.vrx;
+          b.mesh.rotation.y += b.vry;
         }
-
-        const scale = 320 / p.z;
-        const wrappedY = ((((p.y - scrollY * 0.35) + 1000) % 2000) + 2000) % 2000 - 1000;
-        const sx = cx + p.x * scale;
-        const sy = cy + wrappedY * scale;
-        const sz = p.size * scale;
-
-        if (sx < -40 || sx > canvas.width + 40 || sy < -40 || sy > canvas.height + 40) return;
-
-        ctx.globalAlpha = Math.min(0.65, scale * 0.45);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(Math.round(sx), Math.round(sy), Math.max(2, Math.round(sz)), Math.max(2, Math.round(sz)));
-        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(Math.round(sx), Math.round(sy), Math.max(2, Math.round(sz)), Math.max(2, Math.round(sz)));
+        const wrappedY = ((((b.baseY + scrollY * 0.008) + 12) % 24) + 24) % 24 - 12;
+        b.mesh.position.y = wrappedY;
       });
-      ctx.globalAlpha = 1;
+
+      threeRenderer.render(threeScene, threeCamera);
     }
 
     requestAnimationFrame(animate);
