@@ -1499,9 +1499,10 @@ body {
 }
 
 .px-icon-gh {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   vertical-align: 0;
+  image-rendering: pixelated;
 }
 
 /* Responsive */
