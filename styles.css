@@ -60,6 +60,23 @@ body {
   max-width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+code,
+pre,
+kbd,
+samp,
+input,
+textarea,
+select,
+button {
+  font-family: var(--font-mc);
 }
 
 /* 3D Canvas Background (Stars & Parallax Voxels) */
@@ -1451,8 +1468,8 @@ body {
 
 /* Footer */
 .footer {
-  margin-top: 32px;
-  padding: 14px 0 58px;
+  margin-top: 28px;
+  padding: 10px 0;
   background: rgba(15, 18, 25, 0.72);
   border-top: 3px solid #2b303b;
 }
@@ -1513,7 +1530,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: 4px;
   background: var(--bg-slot);
   border: 2px solid #08090c;
   box-shadow:
@@ -1527,8 +1544,8 @@ body {
 }
 
 .px-icon-gh {
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   vertical-align: 0;
   image-rendering: pixelated;
 }
@@ -1762,8 +1779,8 @@ body {
   }
 
   .footer {
-    margin-top: 20px;
-    padding: 12px 0 54px;
+    margin-top: 18px;
+    padding: 8px 0;
   }
 
   .footer-inner {

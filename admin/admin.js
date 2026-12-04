@@ -181,6 +181,25 @@ document.addEventListener('DOMContentLoaded', () => {
         if (m && /^https?:\/\/|^\.\.?\/|^\/[^/]/.test(m[2])) {
           const img = document.createElement('img');
           img.alt = m[1];
+          img.crossOrigin = 'anonymous';
+          img.addEventListener('load', () => {
+            try {
+              const c = document.createElement('canvas');
+              const w = Math.min(64, img.naturalWidth || 64);
+              const h = Math.min(64, img.naturalHeight || 64);
+              c.width = w;
+              c.height = h;
+              const cx = c.getContext('2d');
+              cx.drawImage(img, 0, 0, w, h);
+              const data = cx.getImageData(0, 0, w, h).data;
+              for (let k = 3; k < data.length; k += 4) {
+                if (data[k] < 250) {
+                  img.classList.add('img-transparent');
+                  break;
+                }
+              }
+            } catch (_) {}
+          });
           img.src = m[2];
           parent.appendChild(img);
         } else {
