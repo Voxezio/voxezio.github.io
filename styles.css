@@ -1467,6 +1467,28 @@ body {
   color: var(--text-dim);
 }
 
+.footer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.footer-credit {
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  opacity: 0.8;
+}
+
+.footer-credit a {
+  color: var(--mc-aqua);
+  text-decoration: none;
+}
+
+.footer-credit a:hover {
+  color: var(--mc-green);
+  text-decoration: underline;
+}
+
 .footer-links {
   display: flex;
   gap: 18px;
