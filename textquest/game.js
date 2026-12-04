@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let isTransitioning = false;
 
   const scenePanel = document.getElementById('scene-panel');
+  const sceneTextContainer = document.getElementById('scene-text-container');
   const sceneTextEl = document.getElementById('scene-text');
   const buttonsEl = document.getElementById('buttons');
   const sceneIdEl = document.getElementById('scene-id');
@@ -98,6 +99,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     sceneTextEl.textContent = paragraphs.join('\n\n') || 'История завершена.';
     buttonsEl.innerHTML = '';
+    if (sceneTextContainer) sceneTextContainer.scrollTop = 0;
+    buttonsEl.scrollTop = 0;
 
     story.currentChoices.forEach((choice, idx) => {
       const btn = document.createElement('button');
@@ -242,6 +245,19 @@ document.addEventListener('DOMContentLoaded', () => {
     settingsModal?.classList.add('hidden');
   });
 
+  [saveModal, settingsModal].forEach((modal) => {
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.add('hidden');
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      saveModal?.classList.add('hidden');
+      settingsModal?.classList.add('hidden');
+    }
+  });
+
   document.getElementById('load-json-btn')?.addEventListener('click', () => {
     const urlInput = document.getElementById('game-url')?.value.trim();
     if (!urlInput) return;
@@ -273,23 +289,26 @@ document.addEventListener('DOMContentLoaded', () => {
   let mouseY = 0.5;
   let smoothMouseX = 0.5;
   let smoothMouseY = 0.5;
+  const hasFineHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const cursorGlow = document.getElementById('cursor-glow');
 
-  window.addEventListener('mousemove', (e) => {
-    mouseX = e.clientX / window.innerWidth;
-    mouseY = e.clientY / window.innerHeight;
-    document.documentElement.style.setProperty('--mx', mouseX.toFixed(4));
-    document.documentElement.style.setProperty('--my', mouseY.toFixed(4));
-    if (cursorGlow) {
-      cursorGlow.classList.add('active');
-      cursorGlow.style.left = `${e.clientX}px`;
-      cursorGlow.style.top = `${e.clientY}px`;
-    }
-  });
+  if (hasFineHover) {
+    window.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX / window.innerWidth;
+      mouseY = e.clientY / window.innerHeight;
+      document.documentElement.style.setProperty('--mx', mouseX.toFixed(4));
+      document.documentElement.style.setProperty('--my', mouseY.toFixed(4));
+      if (cursorGlow) {
+        cursorGlow.classList.add('active');
+        cursorGlow.style.left = `${e.clientX}px`;
+        cursorGlow.style.top = `${e.clientY}px`;
+      }
+    });
 
-  document.addEventListener('mouseleave', () => {
-    if (cursorGlow) cursorGlow.classList.remove('active');
-  });
+    document.addEventListener('mouseleave', () => {
+      if (cursorGlow) cursorGlow.classList.remove('active');
+    });
+  }
 
   const canvas = document.getElementById('mc-bg-canvas');
   const ctx = canvas ? canvas.getContext('2d') : null;
