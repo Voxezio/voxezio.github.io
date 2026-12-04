@@ -1,5 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hasFineHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  const isCompactViewport = () => window.innerWidth <= 900;
 
   /* =========================================================
    * 1. Procedural 16x16 Minecraft Pixel Textures
@@ -147,15 +150,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const navLinks = document.getElementById('nav-links');
 
   if (menuToggle && navLinks) {
-    menuToggle.addEventListener('click', () => {
+    const closeMenu = () => {
+      navLinks.classList.remove('open');
+      menuToggle.setAttribute('aria-expanded', 'false');
+    };
+
+    menuToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
       const open = navLinks.classList.toggle('open');
       menuToggle.setAttribute('aria-expanded', String(open));
     });
+
     navLinks.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => {
-        navLinks.classList.remove('open');
-        menuToggle.setAttribute('aria-expanded', 'false');
-      });
+      link.addEventListener('click', closeMenu);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (navLinks.classList.contains('open') && !navLinks.contains(e.target) && !menuToggle.contains(e.target)) {
+        closeMenu();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && navLinks.classList.contains('open')) {
+        closeMenu();
+      }
     });
   }
 
@@ -181,31 +200,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const cursorGlow = document.getElementById('cursor-glow');
 
-  window.addEventListener('mousemove', (e) => {
-    mouseX = e.clientX / window.innerWidth;
-    mouseY = e.clientY / window.innerHeight;
-    document.documentElement.style.setProperty('--mx', mouseX.toFixed(4));
-    document.documentElement.style.setProperty('--my', mouseY.toFixed(4));
+  if (hasFineHover) {
+    window.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX / window.innerWidth;
+      mouseY = e.clientY / window.innerHeight;
+      document.documentElement.style.setProperty('--mx', mouseX.toFixed(4));
+      document.documentElement.style.setProperty('--my', mouseY.toFixed(4));
 
-    if (cursorGlow) {
-      cursorGlow.classList.add('active');
-      cursorGlow.style.left = `${e.clientX}px`;
-      cursorGlow.style.top = `${e.clientY}px`;
-    }
-  });
+      if (cursorGlow) {
+        cursorGlow.classList.add('active');
+        cursorGlow.style.left = `${e.clientX}px`;
+        cursorGlow.style.top = `${e.clientY}px`;
+      }
+    });
 
-  document.addEventListener('mouseleave', () => {
-    if (cursorGlow) cursorGlow.classList.remove('active');
-  });
+    document.addEventListener('mouseleave', () => {
+      if (cursorGlow) cursorGlow.classList.remove('active');
+    });
 
-  document.querySelectorAll('a, button, [role="button"], .mc-panel').forEach((el) => {
-    el.addEventListener('mouseenter', () => cursorGlow && cursorGlow.classList.add('hovering'));
-    el.addEventListener('mouseleave', () => cursorGlow && cursorGlow.classList.remove('hovering'));
-  });
+    document.querySelectorAll('a, button, [role="button"], .mc-panel').forEach((el) => {
+      el.addEventListener('mouseenter', () => cursorGlow && cursorGlow.classList.add('hovering'));
+      el.addEventListener('mouseleave', () => cursorGlow && cursorGlow.classList.remove('hovering'));
+    });
+  }
 
   // 3D Tilt Cards (smooth lerped in rAF to eliminate hover/text jitter)
   const tiltStates = [];
-  if (!prefersReducedMotion) {
+  if (!prefersReducedMotion && hasFineHover) {
     document.querySelectorAll('.tilt-card').forEach((card) => {
       const state = { el: card, targetRx: 0, targetRy: 0, curRx: 0, curRy: 0 };
       tiltStates.push(state);
@@ -420,7 +441,8 @@ document.addEventListener('DOMContentLoaded', () => {
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
 
-    for (let i = 0; i < 65; i++) {
+    const particleCount = window.innerWidth <= 680 ? 35 : 65;
+    for (let i = 0; i < particleCount; i++) {
       particles.push({
         x: (Math.random() - 0.5) * 2000,
         y: (Math.random() - 0.5) * 2000,
@@ -498,8 +520,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Horizontal Cylinder 3D Scroll + Zoom
     if (!prefersReducedMotion) {
-      const cylinderRadius = 620;
-      const maxAngleRad = (44 * Math.PI) / 180; // +/- 44 deg drum curvature
+      const compact = isCompactViewport();
+      const cylinderRadius = compact ? 900 : 620;
+      const maxAngleRad = ((compact ? 16 : 44) * Math.PI) / 180;
+      const minScale = compact ? 0.92 : 0.78;
+      const minOpacity = compact ? 0.75 : 0.28;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
       const lastIdx = scrollSections.length - 1;
 
@@ -525,9 +550,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const rotXDeg = -(theta * 180) / Math.PI;
         const transZ = cylinderRadius * (Math.cos(theta) - 1);
         // Slight vertical arc pull so sections wrap tightly around the horizontal drum
-        const transY = (Math.sin(theta) * 45) - (clamped * 32);
-        const scale = Math.max(0.78, 1 - (1 - Math.cos(theta)) * 0.42);
-        const opacity = Math.max(0.28, Math.cos(theta * 0.95));
+        const transY = compact ? 0 : (Math.sin(theta) * 45) - (clamped * 32);
+        const scale = Math.max(minScale, 1 - (1 - Math.cos(theta)) * 0.42);
+        const opacity = Math.max(minOpacity, Math.cos(theta * 0.95));
 
         sec.style.transform = `translate3d(0, ${transY.toFixed(1)}px, ${transZ.toFixed(1)}px) scale(${scale.toFixed(3)}) rotateX(${rotXDeg.toFixed(2)}deg)`;
         sec.style.opacity = opacity.toFixed(2);
@@ -622,7 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const snapToNearestFace = () => {
-      if (isPointerDown) return;
+      if (isPointerDown || isCoarsePointer || isCompactViewport()) return;
       const curY = window.scrollY;
       const targets = getSnapTargets();
       let closest = targets[0];
@@ -666,7 +691,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     window.addEventListener('scroll', () => {
-      if (isAutoSnapping) return;
+      if (isAutoSnapping || isCoarsePointer || isCompactViewport()) return;
       clearTimeout(snapTimer);
       snapTimer = setTimeout(snapToNearestFace, 90);
     }, { passive: true });
