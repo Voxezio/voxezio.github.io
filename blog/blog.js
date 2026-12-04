@@ -122,7 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
     script.setAttribute('data-reactions-enabled', '1');
     script.setAttribute('data-emit-metadata', '0');
     script.setAttribute('data-input-position', 'top');
-    script.setAttribute('data-theme', 'dark_dimmed');
+    script.setAttribute('data-theme', 'https://voxezio.github.io/blog/giscus-mc.css');
     script.setAttribute('data-lang', 'ru');
 
     section.append(title, hint, giscusWrap, script);

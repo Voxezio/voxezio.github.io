@@ -1,0 +1,75 @@
+@font-face {
+  font-family: 'Minecraft';
+  src: url('https://voxezio.github.io/minecraft.ttf') format('truetype');
+  font-display: swap;
+}
+
+main {
+  --color-prettylights-syntax-comment: #8b949e;
+  --color-canvas-default: transparent;
+  --color-canvas-overlay: #15181e;
+  --color-canvas-inset: #11141a;
+  --color-canvas-subtle: #181c24;
+  --color-border-default: #2b303b;
+  --color-border-muted: #232833;
+  --color-neutral-muted: rgba(85, 255, 85, 0.1);
+  --color-accent-fg: #55ff55;
+  --color-accent-emphasis: #3c8527;
+  --color-accent-muted: rgba(85, 255, 85, 0.35);
+  --color-accent-subtle: rgba(85, 255, 85, 0.1);
+  --color-fg-default: #f3f4f6;
+  --color-fg-muted: #a1a1aa;
+  --color-fg-subtle: #71717a;
+  --color-btn-text: #f3f4f6;
+  --color-btn-bg: #11141a;
+  --color-btn-border: #08090c;
+  --color-btn-hover-bg: #1b2029;
+  --color-btn-hover-border: #55ff55;
+  --color-btn-primary-text: #ffffff;
+  --color-btn-primary-bg: #3c8527;
+  --color-btn-primary-border: #0e2e11;
+  --color-btn-primary-hover-bg: #4caf50;
+  --color-btn-primary-hover-border: #55ff55;
+  font-family: 'Minecraft', monospace;
+}
+
+.gsc-main,
+.gsc-comment-box,
+.gsc-comment,
+.gsc-comment-box-textarea,
+.gsc-comment-box-preview,
+.gsc-reactions-popover,
+.btn,
+.btn-primary,
+.form-control {
+  font-family: 'Minecraft', monospace !important;
+  border-radius: 0 !important;
+}
+
+.gsc-comment-box,
+.gsc-comment > div {
+  background-color: #11141a !important;
+  border: 2px solid #08090c !important;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.65),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+.gsc-comment-box-tabs {
+  border-bottom: 2px solid #252a34 !important;
+}
+
+.btn-primary {
+  background-color: #3c8527 !important;
+  border: 2px solid #0e2e11 !important;
+  box-shadow:
+    inset 2px 2px 0 #6bc349,
+    inset -2px -2px 0 #1d4a11 !important;
+  text-shadow: 2px 2px 0 #173a0e !important;
+}
+
+.btn,
+.gsc-social-reaction-summary-item {
+  border-radius: 0 !important;
+  border: 2px solid #08090c !important;
+}
