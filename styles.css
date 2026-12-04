@@ -1481,6 +1481,29 @@ body {
   color: var(--mc-green);
 }
 
+.footer-icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  background: var(--bg-slot);
+  border: 2px solid #08090c;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.1),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.65);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.footer-icon-link:hover {
+  border-color: var(--mc-green);
+}
+
+.px-icon-gh {
+  width: 22px;
+  height: 22px;
+  vertical-align: 0;
+}
+
 /* Responsive */
 @media (hover: none), (pointer: coarse) {
   .cursor-glow {
