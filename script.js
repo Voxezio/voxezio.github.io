@@ -179,11 +179,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const splashes = [
-    '3D Voxel Edition!',
-    'Теперь в 3D!',
-    'Копай и создавай!',
-    'Текстовый квест ждёт!',
-    '100% Pixel Art!'
+    'Воксельный мир!',
+    'Собрано из кубов!',
+    'Копай и твори!',
+    'Новелла ждёт тебя!',
+    'Пиксель за пикселем!'
   ];
   const splashEl = document.getElementById('mc-splash');
   if (splashEl) {
@@ -260,9 +260,26 @@ document.addEventListener('DOMContentLoaded', () => {
   let bonusXp = 0;
   let toastTimer = null;
 
+  const createPixelSvg = (type) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'px-icon');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('shape-rendering', 'crispEdges');
+    svg.setAttribute('aria-hidden', 'true');
+    if (type === 'star') {
+      svg.innerHTML = '<path fill="#ffaa00" d="M7 1h2v4H7zm0 10h2v4H7zM1 7h4v2H1zm10 0h4v2h-4zM3 3h2v2H3zm8 0h2v2h-2zM3 11h2v2H3zm8 0h2v2h-2z"/><path fill="#ffff55" d="M5 5h6v6H5z"/>';
+    } else if (type === 'issue') {
+      svg.innerHTML = '<path fill="#ffaa00" d="M2 2h12v12H2z"/><path fill="#0b0d10" d="M7 4h2v5H7zm0 6h2v2H7z"/>';
+    } else {
+      svg.innerHTML = '<path fill="#55ff55" d="M6 2h4v2H6zM4 4h8v2H4zM2 6h12v4H2zM4 10h8v2H4zM6 12h4v2H6z"/><path fill="#a4ff4d" d="M6 6h4v4H6z"/>';
+    }
+    return svg;
+  };
+
   const showToast = (msg) => {
     if (!toastEl) return;
-    toastEl.textContent = `★ ${msg}`;
+    toastEl.innerHTML = '';
+    toastEl.append(createPixelSvg('star'), document.createTextNode(msg));
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
@@ -373,27 +390,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     workbenchViewer.addEventListener('click', () => {
       if (!wbHasDragged) {
-        addBonusXp(15, '+15 XP за осмотр 3D-модели!');
+        addBonusXp(15, '+15 XP за изучение блока!');
       }
     });
   }
 
   const modelMeta = {
     grass: {
-      name: 'Блок травы',
-      desc: 'Классический символ Minecraft: зелёная трава сверху и земля снизу. Сгенерирован на Canvas 16×16.'
+      name: 'Дёрн',
+      desc: 'Знаковый куб с зелёной поверхностью и слоем земли снизу. Нарисован на Canvas 16×16.'
     },
     diamond: {
-      name: 'Алмазная руда',
-      desc: 'Редкий глубинный блок с бирюзовыми вкраплениями. Покрути его курсором или кликни для XP!'
+      name: 'Самоцветная порода',
+      desc: 'Глубокий каменный блок с яркими бирюзовыми жилами. Поверни его или нажми ради опыта!'
     },
     creeper: {
       name: 'Крипер',
-      desc: 'Тссс... Лучше не подходить слишком близко! Пиксельная 3D-голова с объёмными гранями.'
+      desc: 'Шшш... Держи дистанцию! Объёмная пиксельная голова с узнаваемым лицом.'
     },
     tnt: {
-      name: 'Блок TNT',
-      desc: 'Взрывной блок с пиксельной надписью TNT. Безопасен на 100%, но выглядит мощно.'
+      name: 'Динамит',
+      desc: 'Пиротехнический куб с красной обшивкой и надписью. Надёжен и абсолютно безопасен.'
     }
   };
 
@@ -407,13 +424,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (modelNameEl) modelNameEl.textContent = modelMeta[model].name;
         if (modelDescEl) modelDescEl.textContent = modelMeta[model].desc;
       }
-      addBonusXp(10, `Выбрана модель: ${modelMeta[model]?.name || model}`);
+      addBonusXp(10, `Выбран блок: ${modelMeta[model]?.name || model}`);
     });
   });
 
   const bonusCard = document.getElementById('bonus-xp-card');
   if (bonusCard) {
-    const triggerXp = () => addBonusXp(25, '+25 XP получено!');
+    const triggerXp = () => addBonusXp(25, '+25 XP зачислено!');
     bonusCard.addEventListener('click', triggerXp);
     bonusCard.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -455,17 +472,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const scrollSections = Array.from(document.querySelectorAll('.scroll-3d'));
-
-  // Compute untransformed document top to avoid getBoundingClientRect() transform feedback loops
-  const getLayoutTop = (el) => {
-    let top = 0;
-    let cur = el;
-    while (cur) {
-      top += cur.offsetTop;
-      cur = cur.offsetParent;
-    }
-    return top;
-  };
 
   let lastScrollY = window.scrollY;
   let scrollVelocity = 0;
@@ -518,47 +524,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Horizontal Cylinder 3D Scroll + Zoom
-    if (!prefersReducedMotion) {
-      const compact = isCompactViewport();
-      const cylinderRadius = compact ? 900 : 620;
-      const maxAngleRad = ((compact ? 16 : 44) * Math.PI) / 180;
-      const minScale = compact ? 0.92 : 0.78;
-      const minOpacity = compact ? 0.75 : 0.28;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
-      const lastIdx = scrollSections.length - 1;
-
-      scrollSections.forEach((sec, idx) => {
-        const layoutTop = getLayoutTop(sec);
-        const height = sec.offsetHeight;
-        const viewportCenter = scrollY + vh / 2;
-        const secCenter = layoutTop + height / 2;
-
-        // First section rests flat at scrollY = 0; last section rests flat at maxScroll
-        let offset;
-        if (idx === 0) {
-          offset = -scrollY / (vh * 0.95);
-        } else if (idx === lastIdx) {
-          offset = (maxScroll - scrollY) / (vh * 0.95);
-        } else {
-          offset = (secCenter - viewportCenter) / (vh * 0.85);
-        }
-        const clamped = Math.max(-1.15, Math.min(1.15, offset));
-        const depth = parseFloat(sec.dataset.depth || '1');
-
-        const theta = clamped * maxAngleRad * (0.85 + depth * 0.15);
-        const rotXDeg = -(theta * 180) / Math.PI;
-        const transZ = cylinderRadius * (Math.cos(theta) - 1);
-        // Slight vertical arc pull so sections wrap tightly around the horizontal drum
-        const transY = compact ? 0 : (Math.sin(theta) * 45) - (clamped * 32);
-        const scale = Math.max(minScale, 1 - (1 - Math.cos(theta)) * 0.42);
-        const opacity = Math.max(minOpacity, Math.cos(theta * 0.95));
-
-        sec.style.transform = `translate3d(0, ${transY.toFixed(1)}px, ${transZ.toFixed(1)}px) scale(${scale.toFixed(3)}) rotateX(${rotXDeg.toFixed(2)}deg)`;
-        sec.style.opacity = opacity.toFixed(2);
-      });
-    }
-
     // 3D Parallax Pixel Voxel Background with seamless Y wrapping & scroll warp-zoom
     if (canvas && ctx) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -596,134 +561,45 @@ document.addEventListener('DOMContentLoaded', () => {
   updateXpHud();
 
   /* =========================================================
-   * 7. Magnetic Cylinder-Face Snap Scroll (Custom Smooth Ease)
+   * 7. Subtle Scroll Reveal (Fade In / Out on Viewport Enter/Leave)
    * ========================================================= */
-  if (!prefersReducedMotion && scrollSections.length > 0) {
-    let snapTimer = null;
-    let snapRaf = null;
-    let isAutoSnapping = false;
-    let isPointerDown = false;
+  if (scrollSections.length > 0) {
+    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
+      scrollSections.forEach((sec) => sec.classList.add('is-visible'));
+    } else {
+      scrollSections[0].classList.add('is-visible');
 
-    const getSnapTargets = () => {
-      const vh = window.innerHeight;
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
-      const lastIdx = scrollSections.length - 1;
-
-      return scrollSections.map((sec, idx) => {
-        if (idx === 0) return 0;
-        if (idx === lastIdx) return maxScroll;
-        const center = getLayoutTop(sec) + sec.offsetHeight / 2;
-        return Math.max(0, Math.min(maxScroll, Math.round(center - vh / 2)));
-      });
-    };
-
-    const animateScrollTo = (targetY) => {
-      cancelAnimationFrame(snapRaf);
-      const startY = window.scrollY;
-      const distance = targetY - startY;
-      if (Math.abs(distance) <= 2) return;
-
-      const duration = Math.min(680, Math.max(280, Math.abs(distance) * 0.9));
-      const startTime = performance.now();
-      isAutoSnapping = true;
-
-      const step = (now) => {
-        if (!isAutoSnapping) return;
-        const elapsed = now - startTime;
-        const t = Math.min(1, elapsed / duration);
-        // Smooth easeOutQuart for soft landing on cylinder face
-        const eased = 1 - Math.pow(1 - t, 4);
-        window.scrollTo({ top: startY + distance * eased, behavior: 'instant' });
-
-        if (t < 1) {
-          snapRaf = requestAnimationFrame(step);
-        } else {
-          window.scrollTo({ top: targetY, behavior: 'instant' });
-          isAutoSnapping = false;
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            entry.target.classList.toggle('is-visible', entry.isIntersecting);
+          });
+        },
+        {
+          threshold: 0.02,
+          rootMargin: '0px 0px -20px 0px'
         }
-      };
+      );
 
-      snapRaf = requestAnimationFrame(step);
-    };
-
-    const snapToNearestFace = () => {
-      if (isPointerDown || isCoarsePointer || isCompactViewport()) return;
-      const curY = window.scrollY;
-      const targets = getSnapTargets();
-      let closest = targets[0];
-      let minDist = Infinity;
-
-      targets.forEach((t) => {
-        const d = Math.abs(t - curY);
-        if (d < minDist) {
-          minDist = d;
-          closest = t;
-        }
-      });
-
-      if (minDist > 2) {
-        animateScrollTo(closest);
-      }
-    };
-
-    const cancelSnap = () => {
-      clearTimeout(snapTimer);
-      cancelAnimationFrame(snapRaf);
-      isAutoSnapping = false;
-    };
-
-    window.addEventListener('pointerdown', () => {
-      isPointerDown = true;
-      cancelSnap();
-    });
-    window.addEventListener('pointerup', () => {
-      isPointerDown = false;
-    });
-    window.addEventListener('pointercancel', () => {
-      isPointerDown = false;
-    });
-    window.addEventListener('wheel', cancelSnap, { passive: true });
-    window.addEventListener('touchstart', cancelSnap, { passive: true });
-    window.addEventListener('keydown', (e) => {
-      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Space', 'Home', 'End'].includes(e.code)) {
-        cancelSnap();
-      }
-    });
-
-    window.addEventListener('scroll', () => {
-      if (isAutoSnapping || isCoarsePointer || isCompactViewport()) return;
-      clearTimeout(snapTimer);
-      snapTimer = setTimeout(snapToNearestFace, 90);
-    }, { passive: true });
-
-    // Intercept anchor links (#top, #projects, #models, #about) so they roll straight to the exact cylinder face
-    document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
-      anchor.addEventListener('click', (e) => {
-        const hash = anchor.getAttribute('href');
-        if (!hash || hash === '#') return;
-        const targetEl = document.querySelector(hash);
-        if (!targetEl) return;
-
-        e.preventDefault();
-        clearTimeout(snapTimer);
-
-        const targets = getSnapTargets();
-        if (hash === '#top') {
-          animateScrollTo(0);
-          return;
-        }
-
-        const idx = scrollSections.indexOf(targetEl);
-        if (idx !== -1 && targets[idx] !== undefined) {
-          animateScrollTo(targets[idx]);
-        } else {
-          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-          const fallbackY = Math.max(0, Math.min(maxScroll, getLayoutTop(targetEl) - 80));
-          animateScrollTo(fallbackY);
-        }
-      });
-    });
+      scrollSections.forEach((sec) => observer.observe(sec));
+    }
   }
+
+  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener('click', (e) => {
+      const hash = anchor.getAttribute('href');
+      if (!hash || hash === '#') return;
+      if (hash === '#top') {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+        return;
+      }
+      const targetEl = document.querySelector(hash);
+      if (!targetEl) return;
+      e.preventDefault();
+      targetEl.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+    });
+  });
 
   requestAnimationFrame(animate);
 
@@ -805,7 +681,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (/x86_64|win64|wow64|amd64|x64/.test(ua)) arch = 'x64';
     else if (/i386|i686|x86/.test(ua)) arch = 'x86';
 
-    releasesDetectedEl.textContent = arch ? `Ваша система: ${os} • ${arch}` : `Ваша система: ${os}`;
+    releasesDetectedEl.textContent = arch ? `Твоё устройство: ${os} • ${arch}` : `Твоё устройство: ${os}`;
   };
 
   const renderEmptyState = (text, includeRepoLink = false) => {
@@ -820,7 +696,7 @@ document.addEventListener('DOMContentLoaded', () => {
       link.href = `https://github.com/${GITHUB_USER}?tab=repositories`;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = 'Открыть репозитории на GitHub →';
+      link.textContent = 'Перейти к хранилищам на GitHub →';
       box.appendChild(link);
     }
     releasesListEl.appendChild(box);
@@ -863,17 +739,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const totalAssets = filtered.reduce((sum, r) => sum + r.matchingAssets.length, 0);
     if (releasesSummaryEl) {
       releasesSummaryEl.textContent = allReleases.length
-        ? `Найдено релизов: ${filtered.length} (файлов: ${totalAssets})`
-        : 'Публичных релизов пока нет';
+        ? `Показано выпусков: ${filtered.length} (файлов: ${totalAssets})`
+        : 'Открытых сборок пока нет';
     }
 
     if (!allReleases.length) {
-      renderEmptyState('В публичных репозиториях пока нет опубликованных релизов.', true);
+      renderEmptyState('В открытых хранилищах пока нет опубликованных сборок.', true);
       return;
     }
 
     if (!filtered.length) {
-      renderEmptyState('По выбранным фильтрам ничего не найдено. Попробуйте сбросить ОС, архитектуру или поиск.');
+      renderEmptyState('Подходящие файлы не найдены. Попробуй сбросить платформу, разрядность или строку поиска.');
       return;
     }
 
@@ -979,7 +855,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dlBtn.target = '_blank';
         dlBtn.rel = 'noopener noreferrer';
         dlBtn.className = 'mc-btn mc-btn-green asset-dl-btn';
-        dlBtn.textContent = 'Скачать';
+        dlBtn.textContent = 'Загрузить';
 
         row.append(info, dlBtn);
         assetsWrap.appendChild(row);
@@ -1019,13 +895,11 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (releasesSummaryEl) releasesSummaryEl.textContent = 'Загрузка релизов из GitHub...';
-    renderEmptyState('Загрузка репозиториев и релизов...');
+    if (releasesSummaryEl) releasesSummaryEl.textContent = 'Опрашиваем хранилища GitHub...';
+    renderEmptyState('Загружаем список хранилищ и сборок...');
 
     try {
-      const reposRes = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?type=public&per_page=100&sort=updated`);
-      if (!reposRes.ok) throw new Error(`GitHub API HTTP ${reposRes.status}`);
-      const repos = await reposRes.json();
+      const repos = await getPublicRepos(forceRefresh);
 
       const releaseResponses = await Promise.all(
         repos.map(async (repo) => {
@@ -1131,9 +1005,9 @@ document.addEventListener('DOMContentLoaded', () => {
       renderReleases();
     });
 
-    refreshBtnEl?.addEventListener('click', () => {
+      refreshBtnEl?.addEventListener('click', () => {
       fetchAllReleases(true);
-      showToast('Список релизов обновлён');
+      showToast('Каталог сборок синхронизирован');
     });
 
     fetchAllReleases(false);
@@ -1142,7 +1016,27 @@ document.addEventListener('DOMContentLoaded', () => {
   /* =========================================================
    * 9. GitHub Activity Panel, Latest Update & Public Stats
    * ========================================================= */
-  const ACTIVITY_CACHE_KEY = 'voxezio_activity_cache_v1';
+  let sharedReposPromise = null;
+  const getPublicRepos = (forceRefresh = false) => {
+    if (!sharedReposPromise || forceRefresh) {
+      sharedReposPromise = fetch(`https://api.github.com/users/${GITHUB_USER}/repos?type=public&per_page=100&sort=pushed`)
+        .then(async (res) => {
+          if (!res.ok) {
+            const reset = res.headers.get('X-RateLimit-Reset');
+            const resetTime = reset ? new Date(Number(reset) * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+            throw new Error(res.status === 403 && resetTime ? `Лимит GitHub API (до ${resetTime})` : `GitHub API HTTP ${res.status}`);
+          }
+          return res.json();
+        })
+        .catch((err) => {
+          sharedReposPromise = null;
+          throw err;
+        });
+    }
+    return sharedReposPromise;
+  };
+
+  const ACTIVITY_CACHE_KEY = 'voxezio_activity_cache_v3';
   const latestRepoBoxEl = document.getElementById('latest-repo-box');
   const activityFeedEl = document.getElementById('activity-feed-list');
   const activityHeatmapEl = document.getElementById('activity-heatmap');
@@ -1163,6 +1057,59 @@ document.addEventListener('DOMContentLoaded', () => {
       hour: '2-digit',
       minute: '2-digit'
     });
+  };
+
+  const renderHeatmapGrid = (counts = []) => {
+    if (!activityHeatmapEl) return;
+    activityHeatmapEl.innerHTML = '';
+    const maxCount = Math.max(1, ...counts.map((d) => d.count));
+    const countMap = new Map(counts.map((d) => [d.key, d]));
+
+    const toLocalKey = (dt) => {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const day = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startDate = new Date(today);
+    startDate.setDate(today.getDate() - 364);
+
+    // Align grid to Monday..Sunday weeks; out-of-range/future days render as empty spacers (no squares/icons)
+    const gridStart = new Date(startDate);
+    gridStart.setDate(startDate.getDate() - ((startDate.getDay() + 6) % 7));
+    const gridEnd = new Date(today);
+    gridEnd.setDate(today.getDate() + (6 - ((today.getDay() + 6) % 7)));
+
+    const frag = document.createDocumentFragment();
+    for (let d = new Date(gridStart); d <= gridEnd; d.setDate(d.getDate() + 1)) {
+      if (d < startDate || d > today) {
+        const spacer = document.createElement('div');
+        spacer.className = 'heat-cell-spacer';
+        spacer.setAttribute('aria-hidden', 'true');
+        frag.appendChild(spacer);
+        continue;
+      }
+
+      const key = toLocalKey(d);
+      const entry = countMap.get(key) || {
+        label: d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }),
+        count: 0
+      };
+      const cell = document.createElement('div');
+      let lvl = 0;
+      if (entry.count > 0) {
+        const ratio = entry.count / maxCount;
+        lvl = ratio > 0.75 ? 4 : ratio > 0.5 ? 3 : ratio > 0.25 ? 2 : 1;
+      }
+      cell.className = `heat-cell${lvl ? ` lvl-${lvl}` : ''}`;
+      cell.title = `${entry.label}: ${entry.count} активн.`;
+      frag.appendChild(cell);
+    }
+    activityHeatmapEl.appendChild(frag);
+    activityHeatmapEl.scrollLeft = activityHeatmapEl.scrollWidth;
   };
 
   const renderActivityPanel = (data) => {
@@ -1208,41 +1155,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const timeSpan = document.createElement('span');
-        timeSpan.textContent = `Обновлено: ${formatDateTime(data.latestRepo.updatedAt)}`;
+        timeSpan.textContent = `Правка: ${formatDateTime(data.latestRepo.updatedAt)}`;
         metaRow.appendChild(timeSpan);
 
         latestRepoBoxEl.append(titleDiv, msgP, metaRow);
       } else {
         const emptyDiv = document.createElement('div');
         emptyDiv.className = 'releases-empty';
-        emptyDiv.textContent = 'Публичные репозитории не найдены.';
+        emptyDiv.textContent = 'Открытых хранилищ не обнаружено.';
         latestRepoBoxEl.appendChild(emptyDiv);
       }
     }
 
-    if (activityHeatmapEl) {
-      activityHeatmapEl.innerHTML = '';
-      const counts = data.heatmap || [];
-      const maxCount = Math.max(1, ...counts.map((d) => d.count));
-      counts.forEach((day) => {
-        const cell = document.createElement('div');
-        let lvl = 0;
-        if (day.count > 0) {
-          const ratio = day.count / maxCount;
-          lvl = ratio > 0.75 ? 4 : ratio > 0.5 ? 3 : ratio > 0.25 ? 2 : 1;
-        }
-        cell.className = `heat-cell${lvl ? ` lvl-${lvl}` : ''}`;
-        cell.title = `${day.label}: ${day.count} активн.`;
-        activityHeatmapEl.appendChild(cell);
-      });
-    }
+    renderHeatmapGrid(data.heatmap || []);
 
     if (activityFeedEl) {
       activityFeedEl.innerHTML = '';
       if (!data.feed || !data.feed.length) {
         const empty = document.createElement('div');
         empty.className = 'releases-empty';
-        empty.textContent = 'Недавняя публичная активность пока отсутствует.';
+        empty.textContent = 'Свежих записей в журнале пока нет.';
         activityFeedEl.appendChild(empty);
         return;
       }
@@ -1257,7 +1189,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const icon = document.createElement('span');
         icon.className = 'activity-item-icon';
-        icon.textContent = item.icon;
+        icon.appendChild(createPixelSvg(item.icon === '!' ? 'issue' : 'commit'));
 
         const text = document.createElement('div');
         text.className = 'activity-item-text';
@@ -1308,21 +1240,43 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const reposRes = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?type=public&per_page=100&sort=pushed`);
-      if (!reposRes.ok) throw new Error(`GitHub API HTTP ${reposRes.status}`);
-      const repos = await reposRes.json();
+      const repos = await getPublicRepos(forceRefresh);
+
+      const yearCutoffMs = Date.now() - 365 * 86400000;
+      const fetchRepoCommits = async (base) => {
+        const collected = [];
+        for (let page = 1; page <= 4; page++) {
+          const res = await fetch(`${base}/commits?per_page=100&page=${page}`).catch(() => null);
+          if (!res) break;
+          if (res.status === 403) {
+            hitRateLimit = true;
+            break;
+          }
+          if (!res.ok) break;
+          const chunk = await res.json();
+          if (!Array.isArray(chunk) || chunk.length === 0) break;
+          collected.push(...chunk);
+          const lastIso = chunk[chunk.length - 1]?.commit?.author?.date;
+          if (chunk.length < 100 || (lastIso && Date.parse(lastIso) < yearCutoffMs)) break;
+        }
+        return collected;
+      };
 
       const targetRepos = repos.slice(0, 15);
+      let hitRateLimit = false;
       const repoDetails = await Promise.all(
         targetRepos.map(async (repo) => {
           const base = `https://api.github.com/repos/${GITHUB_USER}/${encodeURIComponent(repo.name)}`;
-          const [commitsRes, issuesRes, commentsRes] = await Promise.all([
-            fetch(`${base}/commits?per_page=100`).catch(() => null),
+          const [commits, issuesRes, commentsRes] = await Promise.all([
+            fetchRepoCommits(base),
             fetch(`${base}/issues?state=all&per_page=100`).catch(() => null),
             fetch(`${base}/comments?per_page=100`).catch(() => null)
           ]);
 
-          const commits = commitsRes && commitsRes.ok ? await commitsRes.json() : [];
+          if (issuesRes?.status === 403 || commentsRes?.status === 403) {
+            hitRateLimit = true;
+          }
+
           const issuesRaw = issuesRes && issuesRes.ok ? await issuesRes.json() : [];
           const commitComments = commentsRes && commentsRes.ok ? await commentsRes.json() : [];
 
@@ -1331,7 +1285,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           return {
             repo,
-            commits: Array.isArray(commits) ? commits : [],
+            commits,
             issues,
             commitCommentsCount: Array.isArray(commitComments) ? commitComments.length : 0,
             issueCommentsCount
@@ -1345,9 +1299,19 @@ document.addEventListener('DOMContentLoaded', () => {
       const feedItems = [];
       const dayBuckets = {};
 
-      for (let i = 13; i >= 0; i--) {
-        const d = new Date(Date.now() - i * 86400000);
-        const key = d.toISOString().slice(0, 10);
+      const toLocalDateKey = (dt) => {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const day = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+
+      const todayLocal = new Date();
+      todayLocal.setHours(0, 0, 0, 0);
+      for (let i = 364; i >= 0; i--) {
+        const d = new Date(todayLocal);
+        d.setDate(todayLocal.getDate() - i);
+        const key = toLocalDateKey(d);
         dayBuckets[key] = {
           key,
           label: d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }),
@@ -1363,8 +1327,8 @@ document.addEventListener('DOMContentLoaded', () => {
         detail.commits.forEach((c) => {
           const iso = c.commit?.author?.date || c.commit?.committer?.date;
           const dateMs = iso ? Date.parse(iso) : 0;
-          if (iso) {
-            const key = iso.slice(0, 10);
+          if (dateMs) {
+            const key = toLocalDateKey(new Date(dateMs));
             if (dayBuckets[key]) dayBuckets[key].count += 1;
           }
           feedItems.push({
@@ -1377,8 +1341,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         detail.issues.forEach((iss) => {
           const dateMs = iss.created_at ? Date.parse(iss.created_at) : 0;
-          if (iss.created_at) {
-            const key = iss.created_at.slice(0, 10);
+          if (dateMs) {
+            const key = toLocalDateKey(new Date(dateMs));
             if (dayBuckets[key]) dayBuckets[key].count += 1;
           }
           feedItems.push({
@@ -1416,11 +1380,17 @@ document.addEventListener('DOMContentLoaded', () => {
         feed: feedItems.slice(0, 20)
       };
 
+      if (hitRateLimit && totalCommits === 0) {
+        throw new Error('Лимит запросов GitHub API (403)');
+      }
+
       const now = Date.now();
-      try {
-        localStorage.setItem(ACTIVITY_CACHE_KEY, JSON.stringify({ ts: now, data: payload }));
-      } catch (_) {
-        // Ignore storage quota errors
+      if (!hitRateLimit) {
+        try {
+          localStorage.setItem(ACTIVITY_CACHE_KEY, JSON.stringify({ ts: now, data: payload }));
+        } catch (_) {
+          // Ignore storage quota errors
+        }
       }
 
       renderActivityPanel(payload);
@@ -1431,6 +1401,25 @@ document.addEventListener('DOMContentLoaded', () => {
         renderActivityPanel(staleCache.data);
         scheduleActivityRefresh(Date.now());
         return;
+      }
+      renderActivityPanel({
+        totalCommits: '—',
+        totalIssues: '—',
+        totalComments: '—',
+        totalRepos: '—',
+        latestRepo: null,
+        heatmap: [],
+        feed: []
+      });
+      if (latestRepoBoxEl) {
+        latestRepoBoxEl.innerHTML = '';
+        const errTitle = document.createElement('div');
+        errTitle.className = 'latest-repo-title';
+        errTitle.textContent = 'Не удалось получить данные';
+        const errMsg = document.createElement('p');
+        errMsg.className = 'latest-commit-msg';
+        errMsg.textContent = `${err.message}. Нажмите «Обновить» чуть позже.`;
+        latestRepoBoxEl.append(errTitle, errMsg);
       }
       if (activityFeedEl) {
         activityFeedEl.innerHTML = '';
@@ -1443,9 +1432,10 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   if (latestRepoBoxEl || activityFeedEl) {
+    renderHeatmapGrid([]);
     activityRefreshBtn?.addEventListener('click', () => {
       fetchActivityData(true);
-      showToast('Активность обновлена');
+      showToast('Журнал событий синхронизирован');
     });
     fetchActivityData(false);
   }

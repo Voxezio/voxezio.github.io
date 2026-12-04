@@ -26,7 +26,7 @@
   --text-shadow: 2px 2px 0px #000000;
 
   --font-mc: 'Minecraft', 'JetBrains Mono', monospace;
-  --font-body: 'JetBrains Mono', 'Inter', monospace;
+  --font-body: 'Minecraft', 'JetBrains Mono', monospace;
 
   --mx: 0.5;
   --my: 0.5;
@@ -43,6 +43,10 @@
 html {
   scroll-behavior: smooth;
   color-scheme: dark;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overflow-anchor: none;
+  max-width: 100%;
 }
 
 body {
@@ -52,7 +56,10 @@ body {
   line-height: 1.6;
   overflow-x: hidden;
   overflow-x: clip;
+  overflow-anchor: none;
+  max-width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* 3D Canvas Background (Stars & Parallax Voxels) */
@@ -145,8 +152,16 @@ body {
   font-size: 1.3rem;
   color: var(--text-main);
   text-decoration: none;
-  text-shadow: var(--text-shadow);
   letter-spacing: 0.04em;
+}
+
+.mc-logo-img {
+  display: block;
+  height: 44px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 .logo-block {
@@ -184,10 +199,10 @@ body {
 .nav-links a.nav-quest {
   background: var(--mc-grass);
   color: #fff;
-  border-top: 2px solid #81c784;
-  border-left: 2px solid #81c784;
-  border-right: 2px solid #1b5e20;
-  border-bottom: 2px solid #1b5e20;
+  border: 2px solid #0e2e11;
+  box-shadow:
+    inset 2px 2px 0 #81c784,
+    inset -2px -2px 0 #1b5e20;
   text-shadow: 2px 2px 0 #1b5e20;
 }
 
@@ -208,15 +223,21 @@ body {
   justify-content: center;
 }
 
-/* 3D Scroll Stage */
+/* Scroll Reveal Stage */
 .stage-3d {
-  perspective: 1000px;
-  transform-style: preserve-3d;
+  overflow-x: clip;
 }
 
 .scroll-3d {
-  transform-style: preserve-3d;
-  will-change: transform, opacity;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.scroll-3d.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* Hero Section */
@@ -229,6 +250,10 @@ body {
   grid-template-columns: 1.1fr 0.9fr;
   gap: 40px;
   align-items: center;
+}
+
+.hero-grid > * {
+  min-width: 0;
 }
 
 .mc-splash-wrap {
@@ -290,7 +315,7 @@ body {
   gap: 14px;
 }
 
-/* Authentic Minecraft 3D Bevel Buttons */
+/* Authentic Minecraft Pixel-Corner Buttons */
 .mc-btn {
   display: inline-flex;
   align-items: center;
@@ -303,12 +328,12 @@ body {
   cursor: pointer;
   color: #fff;
   background: #4b5263;
-  border-top: 3px solid #767f96;
-  border-left: 3px solid #767f96;
-  border-right: 3px solid #232730;
-  border-bottom: 4px solid #1b1e26;
+  border: 3px solid #0e1015;
   text-shadow: 2px 2px 0 #1b1e26;
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45);
+  box-shadow:
+    inset 3px 3px 0 #767f96,
+    inset -3px -4px 0 #232730,
+    0 6px 0 rgba(0, 0, 0, 0.45);
   transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.1s ease;
   user-select: none;
   -webkit-user-select: none;
@@ -321,25 +346,28 @@ body {
 
 .mc-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  box-shadow:
+    inset 3px 3px 0 #232730,
+    inset -3px -3px 0 #767f96,
+    0 2px 0 rgba(0, 0, 0, 0.45);
 }
 
 .mc-btn-green {
   background: #3c8527;
-  border-top-color: #6bc349;
-  border-left-color: #6bc349;
-  border-right-color: #214e15;
-  border-bottom-color: #173a0e;
   text-shadow: 2px 2px 0 #173a0e;
+  box-shadow:
+    inset 3px 3px 0 #6bc349,
+    inset -3px -4px 0 #1d4a11,
+    0 6px 0 rgba(0, 0, 0, 0.45);
 }
 
 .mc-btn-gold {
   background: #c77c00;
-  border-top-color: #ffbe3d;
-  border-left-color: #ffbe3d;
-  border-right-color: #704300;
-  border-bottom-color: #523100;
   text-shadow: 2px 2px 0 #523100;
+  box-shadow:
+    inset 3px 3px 0 #ffbe3d,
+    inset -3px -4px 0 #6b3f00,
+    0 6px 0 rgba(0, 0, 0, 0.45);
 }
 
 /* 3D Voxel Hero Showcase */
@@ -429,6 +457,7 @@ body {
 /* Sections */
 .section {
   padding: 56px 0;
+  scroll-margin-top: 84px;
 }
 
 .section-header {
@@ -457,15 +486,21 @@ body {
   transform-style: preserve-3d;
 }
 
+.bento-grid > * {
+  min-width: 0;
+}
+
 .mc-panel {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   background: var(--bg-panel);
-  border-top: 3px solid rgba(255, 255, 255, 0.16);
-  border-left: 3px solid rgba(255, 255, 255, 0.16);
-  border-right: 3px solid #090b0e;
-  border-bottom: 4px solid #050608;
+  border: 3px solid #090b0e;
   padding: 26px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    inset 3px 3px 0 rgba(255, 255, 255, 0.14),
+    inset -3px -3px 0 rgba(0, 0, 0, 0.55),
+    0 18px 40px rgba(0, 0, 0, 0.55);
   backface-visibility: hidden;
   will-change: transform;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -491,8 +526,7 @@ body {
 }
 
 .mc-panel:hover {
-  border-top-color: var(--mc-green);
-  border-left-color: var(--mc-green);
+  border-color: var(--mc-green);
 }
 
 .col-12 { grid-column: span 12; }
@@ -521,13 +555,11 @@ body {
   align-items: center;
   gap: 28px;
   background: linear-gradient(135deg, rgba(35, 24, 58, 0.9), rgba(18, 22, 32, 0.95));
-  border-top-color: var(--mc-purple);
-  border-left-color: var(--mc-purple);
+  border-color: var(--mc-purple);
 }
 
 .quest-panel:hover {
-  border-top-color: var(--mc-gold);
-  border-left-color: var(--mc-gold);
+  border-color: var(--mc-gold);
 }
 
 .advancement-badge {
@@ -582,6 +614,10 @@ body {
   align-items: center;
 }
 
+.workbench-grid > * {
+  min-width: 0;
+}
+
 .model-viewer {
   height: 260px;
   display: flex;
@@ -614,10 +650,10 @@ body {
   padding: 12px;
   background: var(--bg-slot);
   color: var(--text-dim);
-  border-top: 2px solid #090b0e;
-  border-left: 2px solid #090b0e;
-  border-right: 2px solid #353b48;
-  border-bottom: 2px solid #353b48;
+  border: 2px solid #08090c;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.65),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.12);
   cursor: pointer;
   text-align: left;
   user-select: none;
@@ -650,10 +686,10 @@ body {
   font-size: 0.82rem;
   padding: 10px 12px;
   background: var(--bg-slot);
-  border-top: 2px solid #08090c;
-  border-left: 2px solid #08090c;
-  border-right: 2px solid #323846;
-  border-bottom: 2px solid #323846;
+  border: 2px solid #08090c;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.65),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.12);
   color: var(--text-main);
   text-align: center;
   transition: transform 0.15s ease, border-color 0.15s ease;
@@ -719,6 +755,15 @@ body {
 }
 
 /* Toast Notification */
+.px-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
 .mc-toast {
   position: fixed;
   top: 84px;
@@ -775,10 +820,10 @@ body {
   width: 100%;
   padding: 11px 14px;
   background: var(--bg-slot);
-  border-top: 2px solid #08090c;
-  border-left: 2px solid #08090c;
-  border-right: 2px solid #353b48;
-  border-bottom: 2px solid #353b48;
+  border: 2px solid #08090c;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.65),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.12);
   color: var(--text-main);
   font-family: var(--font-body);
   font-size: 0.9rem;
@@ -840,10 +885,10 @@ body {
   padding: 7px 12px;
   background: var(--bg-slot);
   color: var(--text-dim);
-  border-top: 2px solid #090b0e;
-  border-left: 2px solid #090b0e;
-  border-right: 2px solid #353b48;
-  border-bottom: 2px solid #353b48;
+  border: 2px solid #08090c;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.65),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.12);
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
   user-select: none;
@@ -1131,10 +1176,10 @@ body {
   gap: 4px;
   padding: 12px 10px;
   background: var(--bg-slot);
-  border-top: 2px solid #08090c;
-  border-left: 2px solid #08090c;
-  border-right: 2px solid #323846;
-  border-bottom: 2px solid #323846;
+  border: 2px solid #08090c;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.65),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.12);
   text-align: center;
 }
 
@@ -1176,21 +1221,60 @@ body {
   font-size: 0.85rem !important;
 }
 
-.activity-heatmap {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  padding: 8px 10px;
+.activity-heatmap-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 8px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 10px 12px;
   background: var(--bg-slot);
   border: 2px solid #252a34;
 }
 
+.heatmap-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, 13px);
+  gap: 3px;
+  font-family: var(--font-mc);
+  font-size: 0.65rem;
+  line-height: 13px;
+  color: var(--text-dim);
+  text-align: right;
+  user-select: none;
+  -webkit-user-select: none;
+  flex-shrink: 0;
+}
+
+.activity-heatmap {
+  display: grid;
+  grid-template-rows: repeat(7, 13px);
+  grid-auto-flow: column;
+  grid-auto-columns: 13px;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #353b48 transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
 .heat-cell {
-  width: 16px;
-  height: 16px;
+  width: 13px;
+  height: 13px;
   background: #1b2029;
   border: 1px solid #0a0c10;
   transition: transform 0.15s ease;
+}
+
+.heat-cell-spacer {
+  width: 13px;
+  height: 13px;
+  background: transparent;
+  border: none;
+  pointer-events: none;
 }
 
 .heat-cell:hover {
@@ -1352,6 +1436,10 @@ body {
     gap: 10px;
   }
 
+  .mc-logo-img {
+    height: 34px;
+  }
+
   .menu-toggle {
     display: inline-flex;
   }
@@ -1407,6 +1495,7 @@ body {
 
   .hero-3d-stage {
     height: 270px;
+    overflow: hidden;
   }
 
   .mc-cube {
@@ -1435,6 +1524,12 @@ body {
 
   .section {
     padding: 36px 0;
+    scroll-margin-top: 72px;
+  }
+
+  .scroll-3d {
+    transform: translateY(8px);
+    transition-duration: 0.35s;
   }
 
   .section-header {
@@ -1544,16 +1639,28 @@ body {
     width: 100%;
   }
 
-  .activity-heatmap {
+  .activity-heatmap-wrap {
     width: 100%;
-    justify-content: space-between;
-    overflow-x: auto;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 8px 10px;
   }
 
-  .heat-cell {
-    width: 13px;
-    height: 13px;
-    flex-shrink: 0;
+  .heatmap-weekdays {
+    grid-template-rows: repeat(7, 12px);
+    line-height: 12px;
+    font-size: 0.62rem;
+  }
+
+  .activity-heatmap {
+    grid-template-rows: repeat(7, 12px);
+    grid-auto-columns: 12px;
+  }
+
+  .heat-cell,
+  .heat-cell-spacer {
+    width: 12px;
+    height: 12px;
   }
 
   .activity-feed-list {
@@ -1627,7 +1734,12 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scroll-3d,
+  .scroll-3d {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
   .mc-splash,
   .orbit-1,
   .orbit-2 {
