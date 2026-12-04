@@ -42,6 +42,7 @@
       <ul id="nav-links" class="nav-links">
         <li><a href="#top">Главная</a></li>
         <li><a href="#projects">Проекты</a></li>
+        <li><a href="#releases">Релизы</a></li>
         <li><a href="#models">3D Модели</a></li>
         <li><a href="#about">Инвентарь</a></li>
         <li><a href="https://voxezio.github.io/quest/" class="nav-quest">Текстовый квест</a></li>
@@ -156,6 +157,75 @@
             Смотреть все →
           </a>
         </article>
+      </div>
+    </section>
+
+    <!-- Releases Explorer -->
+    <section id="releases" class="section scroll-3d" data-depth="1.15">
+      <div class="section-header">
+        <div class="section-tag">&gt; ПРОВОДНИК РЕЛИЗОВ</div>
+        <h2 class="section-title">Релизы GitHub</h2>
+      </div>
+
+      <div class="mc-panel col-12 releases-explorer">
+        <div class="releases-toolbar">
+          <div class="releases-search-wrap">
+            <input
+              id="release-search"
+              class="mc-input"
+              type="search"
+              placeholder="Поиск по репозиторию, тегу или файлу..."
+              aria-label="Поиск по релизам"
+            />
+          </div>
+
+          <div class="releases-sort-wrap">
+            <select id="release-sort" class="mc-select" aria-label="Сортировка релизов">
+              <option value="newest">Сначала новые</option>
+              <option value="oldest">Сначала старые</option>
+              <option value="downloads">По скачиваниям</option>
+              <option value="name">По названию (А–Я)</option>
+            </select>
+            <button id="releases-refresh" class="slot-btn releases-refresh-btn" type="button" title="Обновить список релизов">
+              ↻ Обновить
+            </button>
+          </div>
+        </div>
+
+        <div class="releases-filters">
+          <div class="filter-group">
+            <span class="filter-label">Система (OS):</span>
+            <div id="os-filters" class="filter-pills" role="group" aria-label="Фильтр по операционной системе">
+              <button type="button" class="filter-pill active" data-os="all">Все</button>
+              <button type="button" class="filter-pill" data-os="windows">Windows</button>
+              <button type="button" class="filter-pill" data-os="linux">Linux</button>
+              <button type="button" class="filter-pill" data-os="macos">macOS</button>
+              <button type="button" class="filter-pill" data-os="android">Android</button>
+              <button type="button" class="filter-pill" data-os="other">Другое</button>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <span class="filter-label">Архитектура:</span>
+            <div id="arch-filters" class="filter-pills" role="group" aria-label="Фильтр по архитектуре">
+              <button type="button" class="filter-pill active" data-arch="all">Все</button>
+              <button type="button" class="filter-pill" data-arch="x64">x64</button>
+              <button type="button" class="filter-pill" data-arch="arm64">ARM64</button>
+              <button type="button" class="filter-pill" data-arch="x86">x86</button>
+              <button type="button" class="filter-pill" data-arch="arm">ARM</button>
+              <button type="button" class="filter-pill" data-arch="universal">Universal</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="releases-status-bar">
+          <span id="releases-summary">Загрузка релизов из GitHub...</span>
+          <span id="releases-detected" class="releases-detected"></span>
+        </div>
+
+        <div id="releases-list" class="releases-list" aria-live="polite">
+          <div class="releases-empty">Подключаемся к GitHub API...</div>
+        </div>
       </div>
     </section>
 

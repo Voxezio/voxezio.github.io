@@ -727,6 +727,418 @@ document.addEventListener('DOMContentLoaded', () => {
 
   requestAnimationFrame(animate);
 
+  /* =========================================================
+   * 8. GitHub Public Releases Explorer
+   * ========================================================= */
+  const GITHUB_USER = 'voxezio';
+  const RELEASES_CACHE_KEY = 'voxezio_releases_cache_v1';
+  const RELEASES_CACHE_TTL = 24 * 60 * 60 * 1000; // 1 day
+  let dailyRefreshTimer = null;
+
+  const releasesListEl = document.getElementById('releases-list');
+  const releasesSummaryEl = document.getElementById('releases-summary');
+  const releasesDetectedEl = document.getElementById('releases-detected');
+  const searchInputEl = document.getElementById('release-search');
+  const sortSelectEl = document.getElementById('release-sort');
+  const refreshBtnEl = document.getElementById('releases-refresh');
+  const osFiltersEl = document.getElementById('os-filters');
+  const archFiltersEl = document.getElementById('arch-filters');
+
+  let allReleases = [];
+  let selectedOs = 'all';
+  let selectedArch = 'all';
+  let searchQuery = '';
+  let sortBy = 'newest';
+
+  const OS_LABELS = {
+    windows: 'Windows',
+    linux: 'Linux',
+    macos: 'macOS',
+    android: 'Android',
+    other: 'Другое'
+  };
+
+  const ARCH_LABELS = {
+    x64: 'x64',
+    arm64: 'ARM64',
+    x86: 'x86',
+    arm: 'ARM',
+    universal: 'Universal'
+  };
+
+  const detectAssetOS = (filename) => {
+    const f = filename.toLowerCase();
+    if (/\.(apk|aab)$|android/.test(f)) return 'android';
+    if (/\.(exe|msi)$|windows|win32|win64|mingw|msvc|[-_]win[-_.]/.test(f)) return 'windows';
+    if (/\.(dmg|pkg)$|macos|darwin|osx|apple|[-_]mac[-_.]/.test(f)) return 'macos';
+    if (/\.(appimage|deb|rpm|snap|flatpak|tar\.xz)$|linux|ubuntu|debian|musl/.test(f)) return 'linux';
+    return 'other';
+  };
+
+  const detectAssetArch = (filename) => {
+    const f = filename.toLowerCase();
+    if (/arm64|aarch64/.test(f)) return 'arm64';
+    if (/x86_64|x86-64|amd64|x64|win64|64bit/.test(f)) return 'x64';
+    if (/i386|i686|x86|win32|32bit/.test(f)) return 'x86';
+    if (/armv7|armv6|armhf|armel|[-_.]arm[-_.]/.test(f)) return 'arm';
+    return 'universal';
+  };
+
+  const formatBytes = (bytes) => {
+    if (!bytes || bytes <= 0) return '—';
+    const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+    const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+    return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+  };
+
+  const showDetectedPlatform = () => {
+    if (!releasesDetectedEl) return;
+    const ua = `${navigator.userAgent} ${navigator.platform || ''}`.toLowerCase();
+    let os = 'Другая ОС';
+    if (/android/.test(ua)) os = 'Android';
+    else if (/win/.test(ua)) os = 'Windows';
+    else if (/mac|iphone|ipad/.test(ua)) os = 'macOS';
+    else if (/linux/.test(ua)) os = 'Linux';
+
+    let arch = '';
+    if (/arm64|aarch64/.test(ua)) arch = 'ARM64';
+    else if (/x86_64|win64|wow64|amd64|x64/.test(ua)) arch = 'x64';
+    else if (/i386|i686|x86/.test(ua)) arch = 'x86';
+
+    releasesDetectedEl.textContent = arch ? `Ваша система: ${os} • ${arch}` : `Ваша система: ${os}`;
+  };
+
+  const renderEmptyState = (text, includeRepoLink = false) => {
+    if (!releasesListEl) return;
+    releasesListEl.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'releases-empty';
+    box.textContent = text;
+    if (includeRepoLink) {
+      box.appendChild(document.createTextNode(' '));
+      const link = document.createElement('a');
+      link.href = `https://github.com/${GITHUB_USER}?tab=repositories`;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Открыть репозитории на GitHub →';
+      box.appendChild(link);
+    }
+    releasesListEl.appendChild(box);
+  };
+
+  const renderReleases = () => {
+    if (!releasesListEl) return;
+    const q = searchQuery.trim().toLowerCase();
+
+    const filtered = allReleases
+      .map((rel) => {
+        const matchingAssets = rel.assets.filter((asset) => {
+          const osOk = selectedOs === 'all' || asset.os === selectedOs;
+          const archOk = selectedArch === 'all' || asset.arch === selectedArch;
+          const assetSearchOk = !q || asset.name.toLowerCase().includes(q);
+          const relSearchOk =
+            !q ||
+            rel.repoName.toLowerCase().includes(q) ||
+            rel.title.toLowerCase().includes(q) ||
+            rel.tagName.toLowerCase().includes(q) ||
+            rel.notes.toLowerCase().includes(q);
+          return osOk && archOk && (relSearchOk || assetSearchOk);
+        });
+
+        return {
+          ...rel,
+          matchingAssets,
+          matchingDownloads: matchingAssets.reduce((sum, a) => sum + (a.downloads || 0), 0)
+        };
+      })
+      .filter((rel) => rel.matchingAssets.length > 0);
+
+    filtered.sort((a, b) => {
+      if (sortBy === 'oldest') return a.publishedAtMs - b.publishedAtMs;
+      if (sortBy === 'downloads') return b.matchingDownloads - a.matchingDownloads || b.publishedAtMs - a.publishedAtMs;
+      if (sortBy === 'name') return `${a.repoName} ${a.title}`.localeCompare(`${b.repoName} ${b.title}`, 'ru');
+      return b.publishedAtMs - a.publishedAtMs;
+    });
+
+    const totalAssets = filtered.reduce((sum, r) => sum + r.matchingAssets.length, 0);
+    if (releasesSummaryEl) {
+      releasesSummaryEl.textContent = allReleases.length
+        ? `Найдено релизов: ${filtered.length} (файлов: ${totalAssets})`
+        : 'Публичных релизов пока нет';
+    }
+
+    if (!allReleases.length) {
+      renderEmptyState('В публичных репозиториях пока нет опубликованных релизов.', true);
+      return;
+    }
+
+    if (!filtered.length) {
+      renderEmptyState('По выбранным фильтрам ничего не найдено. Попробуйте сбросить ОС, архитектуру или поиск.');
+      return;
+    }
+
+    releasesListEl.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+
+    filtered.forEach((rel) => {
+      const card = document.createElement('article');
+      card.className = 'release-card';
+
+      const head = document.createElement('div');
+      head.className = 'release-card-head';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'release-title-wrap';
+
+      const repoBadge = document.createElement('span');
+      repoBadge.className = 'release-repo-badge';
+      repoBadge.textContent = `${GITHUB_USER}/${rel.repoName}`;
+
+      const h4 = document.createElement('h4');
+      h4.textContent = rel.title || rel.tagName;
+
+      titleWrap.append(repoBadge, h4);
+
+      const meta = document.createElement('div');
+      meta.className = 'release-meta';
+
+      const tagPill = document.createElement('span');
+      tagPill.className = 'release-tag-pill';
+      tagPill.textContent = rel.tagName;
+      meta.appendChild(tagPill);
+
+      if (rel.prerelease) {
+        const prePill = document.createElement('span');
+        prePill.className = 'release-pre-pill';
+        prePill.textContent = 'Pre-release';
+        meta.appendChild(prePill);
+      }
+
+      const dateSpan = document.createElement('span');
+      dateSpan.textContent = rel.publishedDate;
+      meta.appendChild(dateSpan);
+
+      const ghLink = document.createElement('a');
+      ghLink.href = rel.htmlUrl;
+      ghLink.target = '_blank';
+      ghLink.rel = 'noopener noreferrer';
+      ghLink.className = 'mc-link';
+      ghLink.textContent = 'GitHub ↗';
+      meta.appendChild(ghLink);
+
+      head.append(titleWrap, meta);
+      card.appendChild(head);
+
+      if (rel.notes) {
+        const notes = document.createElement('div');
+        notes.className = 'release-notes';
+        notes.textContent = rel.notes;
+        card.appendChild(notes);
+      }
+
+      const assetsWrap = document.createElement('div');
+      assetsWrap.className = 'release-assets';
+
+      rel.matchingAssets.forEach((asset) => {
+        const row = document.createElement('div');
+        row.className = 'asset-row';
+
+        const info = document.createElement('div');
+        info.className = 'asset-info';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'asset-name';
+        nameEl.textContent = asset.name;
+
+        const badges = document.createElement('div');
+        badges.className = 'asset-badges';
+
+        const osBadge = document.createElement('span');
+        osBadge.className = 'asset-badge';
+        osBadge.textContent = OS_LABELS[asset.os] || asset.os;
+
+        const archBadge = document.createElement('span');
+        archBadge.className = 'asset-badge arch';
+        archBadge.textContent = ARCH_LABELS[asset.arch] || asset.arch;
+
+        const sizeSpan = document.createElement('span');
+        sizeSpan.textContent = formatBytes(asset.size);
+
+        badges.append(osBadge, archBadge, sizeSpan);
+
+        if (asset.downloads > 0) {
+          const dlSpan = document.createElement('span');
+          dlSpan.textContent = `↓ ${asset.downloads}`;
+          badges.appendChild(dlSpan);
+        }
+
+        info.append(nameEl, badges);
+
+        const dlBtn = document.createElement('a');
+        dlBtn.href = asset.url;
+        dlBtn.target = '_blank';
+        dlBtn.rel = 'noopener noreferrer';
+        dlBtn.className = 'mc-btn mc-btn-green asset-dl-btn';
+        dlBtn.textContent = 'Скачать';
+
+        row.append(info, dlBtn);
+        assetsWrap.appendChild(row);
+      });
+
+      card.appendChild(assetsWrap);
+      fragment.appendChild(card);
+    });
+
+    releasesListEl.appendChild(fragment);
+  };
+
+  const scheduleDailyRefresh = (lastTs) => {
+    clearTimeout(dailyRefreshTimer);
+    const remaining = Math.max(1000, RELEASES_CACHE_TTL - (Date.now() - lastTs));
+    dailyRefreshTimer = setTimeout(() => fetchAllReleases(true), remaining);
+  };
+
+  const fetchAllReleases = async (forceRefresh = false) => {
+    if (!releasesListEl) return;
+
+    let staleCache = null;
+    try {
+      const cachedRaw = localStorage.getItem(RELEASES_CACHE_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (Array.isArray(parsed.data)) staleCache = parsed;
+      }
+    } catch (_) {
+      // Ignore cache parse errors
+    }
+
+    if (!forceRefresh && staleCache && Date.now() - staleCache.ts < RELEASES_CACHE_TTL) {
+      allReleases = staleCache.data;
+      renderReleases();
+      scheduleDailyRefresh(staleCache.ts);
+      return;
+    }
+
+    if (releasesSummaryEl) releasesSummaryEl.textContent = 'Загрузка релизов из GitHub...';
+    renderEmptyState('Загрузка репозиториев и релизов...');
+
+    try {
+      const reposRes = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?type=public&per_page=100&sort=updated`);
+      if (!reposRes.ok) throw new Error(`GitHub API HTTP ${reposRes.status}`);
+      const repos = await reposRes.json();
+
+      const releaseResponses = await Promise.all(
+        repos.map(async (repo) => {
+          try {
+            const r = await fetch(`https://api.github.com/repos/${GITHUB_USER}/${encodeURIComponent(repo.name)}/releases?per_page=30`);
+            if (!r.ok) return [];
+            const list = await r.json();
+            return list.map((rel) => ({ repoName: repo.name, rel }));
+          } catch (_) {
+            return [];
+          }
+        })
+      );
+
+      allReleases = releaseResponses
+        .flat()
+        .filter(({ rel }) => !rel.draft)
+        .map(({ repoName, rel }) => {
+          const rawAssets = Array.isArray(rel.assets) && rel.assets.length > 0
+            ? rel.assets.map((a) => ({
+                name: a.name,
+                size: a.size,
+                downloads: a.download_count || 0,
+                url: a.browser_download_url,
+                os: detectAssetOS(a.name),
+                arch: detectAssetArch(a.name)
+              }))
+            : [
+                {
+                  name: `${repoName}-${rel.tag_name}.zip (исходный код)`,
+                  size: 0,
+                  downloads: 0,
+                  url: rel.zipball_url,
+                  os: 'other',
+                  arch: 'universal'
+                }
+              ];
+
+          const publishedMs = rel.published_at ? Date.parse(rel.published_at) : 0;
+          return {
+            repoName,
+            title: rel.name || rel.tag_name,
+            tagName: rel.tag_name,
+            prerelease: Boolean(rel.prerelease),
+            publishedAtMs: publishedMs,
+            publishedDate: publishedMs ? new Date(publishedMs).toLocaleDateString('ru-RU') : '—',
+            notes: (rel.body || '').trim(),
+            htmlUrl: rel.html_url,
+            assets: rawAssets
+          };
+        });
+
+      const now = Date.now();
+      try {
+        localStorage.setItem(RELEASES_CACHE_KEY, JSON.stringify({ ts: now, data: allReleases }));
+      } catch (_) {
+        // Ignore storage quota errors
+      }
+
+      renderReleases();
+      scheduleDailyRefresh(now);
+    } catch (err) {
+      console.error(err);
+      if (staleCache) {
+        allReleases = staleCache.data;
+        renderReleases();
+        scheduleDailyRefresh(Date.now());
+        return;
+      }
+      if (releasesSummaryEl) releasesSummaryEl.textContent = 'Ошибка загрузки GitHub API';
+      renderEmptyState(`Не удалось загрузить релизы (${err.message}).`, true);
+    }
+  };
+
+  if (releasesListEl) {
+    showDetectedPlatform();
+
+    osFiltersEl?.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        osFiltersEl.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedOs = btn.dataset.os || 'all';
+        renderReleases();
+      });
+    });
+
+    archFiltersEl?.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        archFiltersEl.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedArch = btn.dataset.arch || 'all';
+        renderReleases();
+      });
+    });
+
+    searchInputEl?.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderReleases();
+    });
+
+    sortSelectEl?.addEventListener('change', (e) => {
+      sortBy = e.target.value;
+      renderReleases();
+    });
+
+    refreshBtnEl?.addEventListener('click', () => {
+      fetchAllReleases(true);
+      showToast('Список релизов обновлён');
+    });
+
+    fetchAllReleases(false);
+  }
+
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
 });
