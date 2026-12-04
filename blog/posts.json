@@ -1,1 +1,22 @@
-[]
+[
+  {
+    "id": "markdown-showcase",
+    "date": "04.12.2026",
+    "status": "published",
+    "tags": ["Markdown", "Тест", "Minecraft"],
+    "title": "Пробная запись: Lorem Ipsum и возможности Markdown",
+    "summary": "Демонстрация всех элементов форматирования: заголовки, списки, цитаты, код, ссылки, изображения и разделители.",
+    "content": [
+      "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Здесь можно использовать **жирное выделение**, *курсивный текст* и даже `строчный код` прямо внутри обычного абзаца.",
+      "## Заголовок второго уровня (H2)",
+      "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
+      "### Подзаголовок третьего уровня (H3)",
+      "> Это пример цитаты в стиле Minecraft. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
+      "- Первый пункт списка с **жирным** акцентом\n- Второй пункт списка с *курсивом* и `кодом`\n- Третий пункт со ссылкой на [главную страницу](../)",
+      "```js\n// Пример блока кода\nfunction greet(player) {\n  return `Привет, ${player}!`;\n}\nconsole.log(greet('Voxezio'));\n```",
+      "---",
+      "Также поддерживается вставка изображений и внешних ссылок, например на [GitHub профиль](https://github.com/voxezio):",
+      "![Логотип Voxezio](../voxezio.png)"
+    ]
+  }
+]
