@@ -1,188 +1,346 @@
-let gameData = {};
-let currentChapter = null;
-let currentScene = null;
-let gameUrl = 'game.json';
-let locked = false;
+document.addEventListener('DOMContentLoaded', () => {
+  const DEFAULT_STORY_URL = 'story.ink';
+  const AUTOSAVE_KEY = 'voxezio_ink_autosave';
+  const SAVES_KEY = 'voxezio_ink_saves';
 
-/* === Загрузка игры по URL === */
-async function loadGame(url = gameUrl) {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Ошибка загрузки: ${url}`);
+  let story = null;
+  let currentStoryUrl = DEFAULT_STORY_URL;
+  let toastTimer = null;
+  let isTransitioning = false;
 
-    let text = await res.text();
+  const scenePanel = document.getElementById('scene-panel');
+  const sceneTextEl = document.getElementById('scene-text');
+  const buttonsEl = document.getElementById('buttons');
+  const sceneIdEl = document.getElementById('scene-id');
+  const toastEl = document.getElementById('mc-toast');
 
-    // Если JSON в кавычках <pre>
-    if (text.startsWith('"') && text.endsWith('"')) {
-      text = text.slice(1, -1).replace(/\\"/g, '"');
+  const statHpEl = document.getElementById('stat-hp');
+  const statEmEl = document.getElementById('stat-emeralds');
+  const statRepEl = document.getElementById('stat-rep');
+  const statLocEl = document.getElementById('stat-loc');
+  const inventoryEl = document.getElementById('hud-inventory');
+
+  const showToast = (msg) => {
+    if (!toastEl) return;
+    toastEl.textContent = `★ ${msg}`;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
+  };
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  /* =========================================================
+   * 1. HUD & Tags Sync (inkjs variablesState & currentTags)
+   * ========================================================= */
+  const updateHud = () => {
+    if (!story) return;
+    const vars = story.variablesState;
+
+    if (statHpEl) statHpEl.textContent = vars['hp'] ?? 10;
+    if (statEmEl) statEmEl.textContent = vars['emeralds'] ?? 0;
+    if (statRepEl) statRepEl.textContent = vars['reputation'] ?? 0;
+    if (statLocEl) statLocEl.textContent = vars['location'] || 'Неизвестно';
+
+    if (inventoryEl) {
+      const items = [];
+      if (vars['has_torch']) items.push('🔥 Факел');
+      if (vars['has_pickaxe']) items.push('⛏ Железная кирка');
+      if (vars['has_key']) items.push('🗝 Ржавый ключ');
+      if (vars['has_eye']) items.push('🟢 Око Эндера');
+
+      inventoryEl.innerHTML = items.length
+        ? items.map((item) => `<span class="inv-item">${item}</span>`).join('')
+        : '<span class="inv-empty">Рюкзак пуст</span>';
+    }
+  };
+
+  const applyTags = (tags) => {
+    if (!tags || !tags.length) return;
+    tags.forEach((rawTag) => {
+      const tag = rawTag.trim();
+      if (tag.startsWith('mood:') && scenePanel) {
+        const mood = tag.slice(5).trim();
+        scenePanel.classList.remove('mood-forest', 'mood-village', 'mood-cave', 'mood-nether', 'mood-end');
+        scenePanel.classList.add(`mood-${mood}`);
+      } else if (tag.startsWith('toast:')) {
+        showToast(tag.slice(6).trim());
+      }
+    });
+  };
+
+  /* =========================================================
+   * 2. Render Current inkjs Beat & Choices
+   * ========================================================= */
+  const renderStep = async (instant = false) => {
+    if (!story || isTransitioning) return;
+    isTransitioning = true;
+
+    if (!instant) {
+      sceneTextEl.classList.remove('visible');
+      buttonsEl.classList.remove('visible');
+      await wait(220);
     }
 
-    gameData = JSON.parse(text);
+    const paragraphs = [];
+    const collectedTags = [];
 
-    const firstChapter = Object.keys(gameData.chapters)[0];
-    const firstScene = Object.keys(gameData.chapters[firstChapter])[0];
-    const saved = localStorage.getItem('currentScene');
-    loadScene(saved || `${firstChapter}:${firstScene}`, true);
-
-  } catch (e) {
-    console.error(e);
-    document.getElementById('scene-text').textContent = 'Ошибка загрузки JSON.';
-  }
-}
-
-/* === Универсальная загрузка по input (Pastebin/Local/Direct) === */
-async function loadCustomGame(inputUrl) {
-  if (!inputUrl) return;
-
-  let url = inputUrl.trim();
-
-  // Pastebin -> raw
-  const pastebinMatch = url.match(/pastebin\.com\/([a-zA-Z0-9]+)/);
-  if (pastebinMatch) {
-    url = `https://pastebin.com/raw/${pastebinMatch[1]}`;
-    const proxy = 'https://cors-anywhere.herokuapp.com/';
-    url = proxy + url; // обход CORS
-  }
-
-  await loadGame(url);
-  gameUrl = url;
-  closeSettingsModal();
-}
-
-/* === Плавная смена сцены === */
-async function loadScene(path, instant = false) {
-  if (locked) return;
-  locked = true;
-
-  const [chapter, sceneName] = path.includes(':')
-    ? path.split(':')
-    : [Object.keys(gameData.chapters)[0], path];
-
-  const scene = gameData.chapters?.[chapter]?.[sceneName];
-  if (!scene) { locked = false; return; }
-
-  const text = document.getElementById('scene-text');
-  const bg = document.getElementById('scene-bg');
-  const btns = document.getElementById('buttons');
-  const id = document.getElementById('scene-id');
-
-  if (!instant) {
-    text.classList.remove('visible');
-    btns.classList.remove('visible');
-    bg.classList.remove('visible');
-    await wait(350);
-  }
-
-  currentChapter = chapter;
-  currentScene = sceneName;
-  id.textContent = `${gameData.title} — ${chapter} — ${sceneName}`;
-  bg.style.backgroundImage = `url(${scene.bgimage})`;
-  text.textContent = scene.text;
-  btns.innerHTML = '';
-
-  Object.values(scene.buttons || {}).forEach((b, i) => {
-    const btn = document.createElement('button');
-    btn.className = 'button';
-    btn.textContent = b.text;
-    btn.style.transitionDelay = `${i * 80}ms`;
-
-    btn.onclick = async () => {
-      await fadeOutScene();
-
-      if (b.load_game) {
-        await loadCustomGame(b.load_game);
-        return;
+    while (story.canContinue) {
+      const line = story.Continue().trim();
+      if (line) paragraphs.push(line);
+      if (story.currentTags && story.currentTags.length) {
+        collectedTags.push(...story.currentTags);
       }
-      if (b.next) {
-        loadScene(b.next);
-      }
-    };
+    }
 
-    btns.appendChild(btn);
+    applyTags(collectedTags);
+    updateHud();
+
+    sceneTextEl.textContent = paragraphs.join('\n\n') || 'История завершена.';
+    buttonsEl.innerHTML = '';
+
+    story.currentChoices.forEach((choice, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mc-btn choice-btn';
+      btn.style.transitionDelay = `${idx * 60}ms`;
+      btn.textContent = `▸ ${choice.text}`;
+      btn.addEventListener('click', () => {
+        if (isTransitioning) return;
+        story.ChooseChoiceIndex(choice.index);
+        renderStep(false);
+      });
+      buttonsEl.appendChild(btn);
+    });
+
+    if (sceneIdEl) {
+      const loc = story.variablesState['location'] || 'Квест';
+      sceneIdEl.textContent = `Хроники Изумрудного Края • ${loc} • движок inkjs`;
+    }
+
+    try {
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
+        url: currentStoryUrl,
+        state: story.state.toJson()
+      }));
+    } catch (_) {
+      // Ignore storage quota errors
+    }
+
+    void sceneTextEl.offsetWidth;
+    sceneTextEl.classList.add('visible');
+    buttonsEl.classList.add('visible');
+    isTransitioning = false;
+  };
+
+  /* =========================================================
+   * 3. Load & Compile Ink (.ink or compiled .json)
+   * ========================================================= */
+  const loadStory = async (url = DEFAULT_STORY_URL, restoreAutosave = true) => {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rawText = await res.text();
+
+      if (url.endsWith('.json') || rawText.trim().startsWith('{')) {
+        story = new inkjs.Story(rawText);
+      } else {
+        const compiler = new inkjs.Compiler(rawText);
+        story = compiler.Compile();
+      }
+
+      currentStoryUrl = url;
+
+      if (restoreAutosave) {
+        const savedRaw = localStorage.getItem(AUTOSAVE_KEY);
+        if (savedRaw) {
+          try {
+            const parsed = JSON.parse(savedRaw);
+            if (parsed.url === url && parsed.state) {
+              story.state.LoadJson(parsed.state);
+            }
+          } catch (_) {
+            // Ignore corrupted autosave
+          }
+        }
+      }
+
+      await renderStep(true);
+    } catch (err) {
+      console.error(err);
+      sceneTextEl.textContent = `Ошибка загрузки истории (${url}): ${err.message}`;
+      sceneTextEl.classList.add('visible');
+    }
+  };
+
+  /* =========================================================
+   * 4. Save / Load / Export / Restart Controls
+   * ========================================================= */
+  const saveModal = document.getElementById('save-modal');
+  const settingsModal = document.getElementById('settings-modal');
+  const saveListEl = document.getElementById('save-list');
+
+  const updateSaveList = () => {
+    const saves = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]');
+    saveListEl.innerHTML = '';
+
+    if (!saves.length) {
+      const li = document.createElement('li');
+      li.textContent = 'Нет сохранённых игр';
+      li.style.cursor = 'default';
+      saveListEl.appendChild(li);
+      return;
+    }
+
+    saves.forEach((s) => {
+      const li = document.createElement('li');
+      li.textContent = `${s.location || 'Сцена'} • HP ${s.hp} • ${s.date}`;
+      li.addEventListener('click', async () => {
+        if (!story) return;
+        story.state.LoadJson(s.state);
+        saveModal.classList.add('hidden');
+        await renderStep(false);
+        showToast('Сохранение загружено');
+      });
+      saveListEl.appendChild(li);
+    });
+  };
+
+  document.getElementById('save-btn')?.addEventListener('click', () => {
+    if (!story) return;
+    const saves = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]');
+    saves.unshift({
+      date: new Date().toLocaleString('ru-RU'),
+      location: story.variablesState['location'] || 'Путь',
+      hp: story.variablesState['hp'] ?? 10,
+      state: story.state.toJson()
+    });
+    localStorage.setItem(SAVES_KEY, JSON.stringify(saves.slice(0, 20)));
+    showToast('Игра сохранена!');
   });
 
-  saveProgress();
-
-  void text.offsetWidth;
-  void bg.offsetWidth;
-
-  bg.classList.add('visible');
-  text.classList.add('visible');
-  btns.classList.add('visible');
-
-  locked = false;
-}
-
-async function fadeOutScene() {
-  const text = document.getElementById('scene-text');
-  const btns = document.getElementById('buttons');
-  const bg = document.getElementById('scene-bg');
-  text.classList.remove('visible');
-  btns.classList.remove('visible');
-  bg.classList.remove('visible');
-  await wait(300);
-}
-
-function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
-function saveProgress() { localStorage.setItem('currentScene', `${currentChapter}:${currentScene}`); }
-
-/* === Сохранения === */
-function addManualSave() {
-  const saves = JSON.parse(localStorage.getItem('saves') || '[]');
-  const date = new Date().toLocaleString();
-  saves.push({ title: gameData.title, chapter: currentChapter, scene: currentScene, date });
-  localStorage.setItem('saves', JSON.stringify(saves));
-}
-
-function updateSaveList() {
-  const list = document.getElementById('save-list');
-  const saves = JSON.parse(localStorage.getItem('saves') || '[]');
-  list.innerHTML = '';
-  saves.forEach(s => {
-    const li = document.createElement('li');
-    li.textContent = `${s.title} — ${s.chapter} — ${s.date}`;
-    li.onclick = () => {
-      loadScene(`${s.chapter}:${s.scene}`);
-      closeSaveModal();
-    };
-    list.appendChild(li);
+  document.getElementById('load-btn')?.addEventListener('click', () => {
+    updateSaveList();
+    saveModal?.classList.remove('hidden');
   });
-}
 
-function exportAllSaves() {
-  const saves = localStorage.getItem('saves') || '[]';
-  const blob = new Blob([saves], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'all_saves.json';
-  a.click();
-}
+  document.getElementById('close-save-modal')?.addEventListener('click', () => {
+    saveModal?.classList.add('hidden');
+  });
 
-/* === Модальные окна === */
-function openSaveModal() { updateSaveList(); document.getElementById('save-modal').classList.remove('hidden'); }
-function closeSaveModal() { document.getElementById('save-modal').classList.add('hidden'); }
-function openSettingsModal() { document.getElementById('settings-modal').classList.remove('hidden'); }
-function closeSettingsModal() { document.getElementById('settings-modal').classList.add('hidden'); }
+  document.getElementById('newgame-btn')?.addEventListener('click', () => {
+    localStorage.removeItem(AUTOSAVE_KEY);
+    loadStory(currentStoryUrl, false);
+    showToast('Начата новая игра');
+  });
 
-/* === Новая игра === */
-function startNewGame() {
-  localStorage.removeItem('currentScene');
-  const firstChapter = Object.keys(gameData.chapters)[0];
-  const firstScene = Object.keys(gameData.chapters[firstChapter])[0];
-  loadScene(`${firstChapter}:${firstScene}`);
-}
+  document.getElementById('settings-btn')?.addEventListener('click', () => {
+    settingsModal?.classList.remove('hidden');
+  });
 
-/* === Инициализация === */
-window.onload = () => {
-  loadGame();
+  document.getElementById('close-settings-modal')?.addEventListener('click', () => {
+    settingsModal?.classList.add('hidden');
+  });
 
-  document.getElementById('load-btn').onclick = openSaveModal;
-  document.getElementById('save-btn').onclick = () => { addManualSave(); alert('Сохранение создано.'); };
-  document.getElementById('newgame-btn').onclick = startNewGame;
-  document.getElementById('settings-btn').onclick = openSettingsModal;
+  document.getElementById('load-json-btn')?.addEventListener('click', () => {
+    const urlInput = document.getElementById('game-url')?.value.trim();
+    if (!urlInput) return;
+    settingsModal?.classList.add('hidden');
+    loadStory(urlInput, false);
+  });
 
-  document.getElementById('close-save-modal').onclick = closeSaveModal;
-  document.getElementById('close-settings-modal').onclick = closeSettingsModal;
-  document.getElementById('export-saves-btn').onclick = exportAllSaves;
-  document.getElementById('load-json-btn').onclick = () => loadCustomGame(document.getElementById('game-url').value);
-};
+  document.getElementById('export-saves-btn')?.addEventListener('click', () => {
+    const data = localStorage.getItem(SAVES_KEY) || '[]';
+    const blob = new Blob([data], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'voxezio_quest_saves.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.getElementById('clear-saves-btn')?.addEventListener('click', () => {
+    localStorage.removeItem(SAVES_KEY);
+    localStorage.removeItem(AUTOSAVE_KEY);
+    updateSaveList();
+    showToast('Сохранения очищены');
+  });
+
+  /* =========================================================
+   * 5. Matching Minecraft 3D Voxel Background & Cursor
+   * ========================================================= */
+  let mouseX = 0.5;
+  let mouseY = 0.5;
+  let smoothMouseX = 0.5;
+  let smoothMouseY = 0.5;
+  const cursorGlow = document.getElementById('cursor-glow');
+
+  window.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX / window.innerWidth;
+    mouseY = e.clientY / window.innerHeight;
+    document.documentElement.style.setProperty('--mx', mouseX.toFixed(4));
+    document.documentElement.style.setProperty('--my', mouseY.toFixed(4));
+    if (cursorGlow) {
+      cursorGlow.classList.add('active');
+      cursorGlow.style.left = `${e.clientX}px`;
+      cursorGlow.style.top = `${e.clientY}px`;
+    }
+  });
+
+  document.addEventListener('mouseleave', () => {
+    if (cursorGlow) cursorGlow.classList.remove('active');
+  });
+
+  const canvas = document.getElementById('mc-bg-canvas');
+  const ctx = canvas ? canvas.getContext('2d') : null;
+  const particles = [];
+  const colors = ['#55ff55', '#55ffff', '#ffaa00', '#c084fc', '#4caf50'];
+
+  if (canvas && ctx) {
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    for (let i = 0; i < 45; i++) {
+      particles.push({
+        x: (Math.random() - 0.5) * 1800,
+        y: (Math.random() - 0.5) * 1800,
+        z: Math.random() * 1300 + 120,
+        size: Math.random() * 12 + 5,
+        color: colors[i % colors.length],
+        speed: Math.random() * 0.45 + 0.15
+      });
+    }
+
+    const drawBg = () => {
+      smoothMouseX += (mouseX - smoothMouseX) * 0.08;
+      smoothMouseY += (mouseY - smoothMouseY) * 0.08;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2 + (smoothMouseX - 0.5) * -100;
+      const cy = canvas.height / 2 + (smoothMouseY - 0.5) * -100;
+
+      particles.forEach((p) => {
+        p.z -= p.speed;
+        if (p.z <= 20) p.z = 1400;
+        const scale = 300 / p.z;
+        const sx = cx + p.x * scale;
+        const sy = cy + p.y * scale;
+        const sz = p.size * scale;
+        if (sx < -30 || sx > canvas.width + 30 || sy < -30 || sy > canvas.height + 30) return;
+
+        ctx.globalAlpha = Math.min(0.55, scale * 0.4);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.round(sx), Math.round(sy), Math.max(2, Math.round(sz)), Math.max(2, Math.round(sz)));
+      });
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(drawBg);
+    };
+    requestAnimationFrame(drawBg);
+  }
+
+  loadStory(DEFAULT_STORY_URL, true);
+});
