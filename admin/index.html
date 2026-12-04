@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Админ-панель — Склад Voxezio</title>
-  <meta name="description" content="Панель управления постами и модерации комментариев блога Voxezio." />
+  <title>Редактор и Админка — Склад Voxezio</title>
+  <meta name="description" content="Редактор постов в стиле Minecraft, публикация в GitHub и модерация комментариев." />
   <link rel="stylesheet" href="../styles.css" />
   <script defer src="../gh-auth.js"></script>
   <script defer src="admin.js"></script>
@@ -26,9 +26,9 @@
       text-align: center;
     }
 
-    .admin-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    .admin-posts-layout {
+      display: flex;
+      flex-direction: column;
       gap: 20px;
       padding-bottom: 48px;
     }
@@ -36,6 +36,12 @@
     .admin-form {
       display: flex;
       flex-direction: column;
+      gap: 14px;
+    }
+
+    .admin-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
     }
 
@@ -51,22 +57,168 @@
       color: var(--text-dim);
     }
 
+    .editor-head-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .editor-mode-tabs {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .editor-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px;
+      background: #0c0e13;
+      border: 2px solid #08090c;
+    }
+
+    .tb-btn {
+      font-family: var(--font-mc);
+      font-size: 0.78rem;
+      padding: 6px 10px;
+      background: var(--bg-slot);
+      color: var(--text-main);
+      border: 2px solid #08090c;
+      box-shadow:
+        inset 2px 2px 0 rgba(255, 255, 255, 0.1),
+        inset -2px -2px 0 rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+
+    .tb-btn:hover {
+      color: var(--mc-green);
+      border-color: var(--mc-green);
+    }
+
+    .editor-workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .editor-workspace.split {
+      grid-template-columns: 1fr 1fr;
+    }
+
     .admin-textarea {
       resize: vertical;
-      min-height: 110px;
+      min-height: 240px;
+      line-height: 1.6;
+    }
+
+    .editor-preview {
+      min-height: 240px;
+      max-height: 440px;
+      overflow-y: auto;
+      padding: 16px;
+      background: rgba(12, 15, 20, 0.92);
+      border: 2px solid #08090c;
+      box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.65);
+    }
+
+    .preview-title {
+      font-family: var(--font-mc);
+      font-size: 1.3rem;
+      color: #fff;
+      text-shadow: 2px 2px 0 #000;
+      margin-bottom: 10px;
+    }
+
+    .preview-body {
+      color: var(--text-dim);
+      font-size: 0.92rem;
+    }
+
+    .preview-body > * + * {
+      margin-top: 10px;
+    }
+
+    .preview-body h3,
+    .preview-body h4 {
+      font-family: var(--font-mc);
+      color: var(--mc-green);
+      margin-top: 14px;
+    }
+
+    .preview-body blockquote {
+      padding: 8px 12px;
+      background: var(--bg-slot);
+      border-left: 3px solid var(--mc-gold);
+      color: var(--text-main);
+    }
+
+    .preview-body pre {
+      padding: 10px 12px;
+      background: #08090c;
+      border: 2px solid #252a34;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      color: var(--mc-aqua);
+    }
+
+    .preview-body code {
+      padding: 2px 6px;
+      background: #08090c;
+      border: 1px solid #252a34;
+      color: var(--mc-aqua);
+    }
+
+    .preview-body pre code {
+      padding: 0;
+      border: none;
+      background: none;
+    }
+
+    .preview-body ul {
+      padding-left: 20px;
+    }
+
+    .preview-body img {
+      max-width: 100%;
+      height: auto;
+      border: 2px solid #08090c;
+    }
+
+    .preview-body hr {
+      border: none;
+      border-top: 2px solid #252a34;
+      margin: 12px 0;
+    }
+
+    .preview-body a {
+      color: var(--mc-green);
+    }
+
+    .editor-stats-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--font-mc);
+      font-size: 0.76rem;
+      color: var(--text-dim);
     }
 
     .admin-actions-row {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
+      align-items: center;
     }
 
     .admin-list {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      max-height: 600px;
+      max-height: 520px;
       overflow-y: auto;
       padding-right: 4px;
       scrollbar-width: thin;
@@ -145,17 +297,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .premod-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-family: var(--font-mc);
-      font-size: 0.82rem;
-      color: var(--text-dim);
-      cursor: pointer;
+      margin-bottom: 14px;
     }
 
     .admin-hidden {
@@ -163,7 +305,7 @@
     }
 
     @media (max-width: 900px) {
-      .admin-grid {
+      .editor-workspace.split {
         grid-template-columns: 1fr;
       }
     }
@@ -171,6 +313,10 @@
     @media (max-width: 680px) {
       .admin-header {
         padding: 28px 0 16px;
+      }
+
+      .admin-meta-grid {
+        grid-template-columns: 1fr;
       }
 
       .admin-actions-row .mc-btn,
@@ -185,7 +331,7 @@
   <div class="bg-vignette" aria-hidden="true"></div>
 
   <div class="navbar-wrap">
-    <nav class="navbar" aria-label="Навигация админ-панели">
+    <nav class="navbar" aria-label="Навигация редактора">
       <a href="../" class="logo" aria-label="VOXEZIO — На главную">
         <canvas id="mc-avatar-canvas" class="logo-avatar" width="32" height="32" aria-hidden="true"></canvas>
         <img src="../voxezio.png" alt="VOXEZIO" class="mc-logo-img" />
@@ -215,71 +361,130 @@
 
   <main class="container">
     <section class="admin-header">
-      <div class="section-tag">&gt; ПАНЕЛЬ АДМИНИСТРАТОРА</div>
-      <h1 class="hero-title">Управление <span class="accent">блогом</span></h1>
-      <p class="hero-subtitle">Создание и редактирование записей, экспорт posts.json и модерация комментариев.</p>
+      <div class="section-tag">&gt; СТУДИЯ ПУБЛИКАЦИЙ</div>
+      <h1 class="hero-title">Редактор <span class="accent">блога</span></h1>
+      <p class="hero-subtitle">Удобный редактор статей с предпросмотром, черновиками, публикацией в GitHub и модерацией Discussions.</p>
 
       <div id="gh-auth-bar" class="mc-panel" style="padding: 14px 18px; margin-bottom: 18px;"></div>
     </section>
 
     <div class="admin-tabs" role="tablist">
-      <button id="tab-posts" type="button" class="slot-btn admin-tab active" role="tab" aria-selected="true">Посты</button>
-      <button id="tab-comments" type="button" class="slot-btn admin-tab" role="tab" aria-selected="false">Комментарии</button>
+      <button id="tab-posts" type="button" class="slot-btn admin-tab active" role="tab" aria-selected="true">Редактор постов</button>
+      <button id="tab-comments" type="button" class="slot-btn admin-tab" role="tab" aria-selected="false">Модерация Discussions</button>
     </div>
 
-    <!-- Posts Tab -->
-    <section id="panel-posts" class="admin-grid">
+    <!-- Posts Editor & List Tab -->
+    <section id="panel-posts" class="admin-posts-layout">
       <div class="mc-panel">
-        <h3 id="post-form-title">Создать пост</h3>
+        <div class="editor-head-row" style="margin-bottom: 14px;">
+          <h3 id="post-form-title" style="margin-bottom: 0;">Новая запись</h3>
+          <div class="editor-mode-tabs" role="group" aria-label="Режим редактора">
+            <button type="button" class="slot-btn btn-xs editor-mode-btn" data-mode="edit">Редактор</button>
+            <button type="button" class="slot-btn btn-xs editor-mode-btn active" data-mode="split">Оба</button>
+            <button type="button" class="slot-btn btn-xs editor-mode-btn" data-mode="preview">Предпросмотр</button>
+          </div>
+        </div>
+
         <form id="post-form" class="admin-form">
           <input type="hidden" id="post-edit-original-id" />
 
-          <label class="admin-field">
-            <span class="admin-label">Заголовок:</span>
-            <input id="post-title" class="mc-input" type="text" placeholder="Название статьи..." required />
-          </label>
+          <div class="admin-meta-grid">
+            <label class="admin-field">
+              <span class="admin-label">Заголовок:</span>
+              <input id="post-title" class="mc-input" type="text" placeholder="Название статьи..." required />
+            </label>
 
-          <label class="admin-field">
-            <span class="admin-label">ID (URL-слаг):</span>
-            <input id="post-id" class="mc-input" type="text" placeholder="my-new-post" required />
-          </label>
+            <label class="admin-field">
+              <span class="admin-label">ID (URL-слаг):</span>
+              <input id="post-id" class="mc-input" type="text" placeholder="my-new-post" required />
+            </label>
 
-          <label class="admin-field">
-            <span class="admin-label">Дата (ДД.ММ.ГГГГ):</span>
-            <input id="post-date" class="mc-input" type="text" placeholder="04.12.2026" required />
-          </label>
+            <label class="admin-field">
+              <span class="admin-label">Дата (ДД.ММ.ГГГГ):</span>
+              <input id="post-date" class="mc-input" type="text" placeholder="04.12.2026" required />
+            </label>
+
+            <label class="admin-field">
+              <span class="admin-label">Статус:</span>
+              <select id="post-status" class="mc-select" style="width: 100%; min-width: 0;">
+                <option value="published">Опубликован</option>
+                <option value="draft">Черновик (скрыт в блоге)</option>
+              </select>
+            </label>
+          </div>
 
           <label class="admin-field">
             <span class="admin-label">Теги (через запятую):</span>
-            <input id="post-tags" class="mc-input" type="text" placeholder="Обновление, Заметки" />
+            <input id="post-tags" class="mc-input" type="text" placeholder="Обновление, Гайд, Minecraft" />
           </label>
 
           <label class="admin-field">
-            <span class="admin-label">Краткое описание:</span>
-            <textarea id="post-summary" class="mc-input" rows="2" placeholder="Короткий анонс для карточки..." required></textarea>
+            <span class="admin-label">Краткий анонс (для списка страниц блога):</span>
+            <textarea id="post-summary" class="mc-input" rows="2" placeholder="Короткое описание для карточки..." required></textarea>
           </label>
 
-          <label class="admin-field">
-            <span class="admin-label">Текст статьи (абзацы разделяйте пустой строкой):</span>
-            <textarea id="post-content" class="mc-input admin-textarea" rows="5" placeholder="Первый абзац...&#10;&#10;Второй абзац..." required></textarea>
-          </label>
+          <div class="admin-field">
+            <span class="admin-label">Текст статьи (поддерживается Markdown):</span>
+            <div id="editor-toolbar" class="editor-toolbar" role="toolbar" aria-label="Форматирование текста">
+              <button type="button" class="tb-btn" data-md="bold" title="Жирный">B</button>
+              <button type="button" class="tb-btn" data-md="italic" title="Курсив">I</button>
+              <button type="button" class="tb-btn" data-md="h2" title="Заголовок">H2</button>
+              <button type="button" class="tb-btn" data-md="h3" title="Подзаголовок">H3</button>
+              <button type="button" class="tb-btn" data-md="code" title="Строчный код">&lt;/&gt;</button>
+              <button type="button" class="tb-btn" data-md="codeblock" title="Блок кода">{ }</button>
+              <button type="button" class="tb-btn" data-md="quote" title="Цитата">❝</button>
+              <button type="button" class="tb-btn" data-md="list" title="Список">• Список</button>
+              <button type="button" class="tb-btn" data-md="link" title="Ссылка">Ссылка</button>
+              <button type="button" class="tb-btn" data-md="image" title="Изображение">Картинка</button>
+              <button type="button" class="tb-btn" data-md="hr" title="Разделитель">—</button>
+            </div>
+
+            <div id="editor-workspace" class="editor-workspace split">
+              <textarea
+                id="post-content"
+                class="mc-input admin-textarea"
+                placeholder="Начните писать статью... Используйте панель сверху для заголовков, списков, кода, цитат и ссылок."
+                required
+              ></textarea>
+
+              <div id="editor-preview" class="editor-preview" aria-live="polite">
+                <div id="preview-title" class="preview-title">Предпросмотр статьи</div>
+                <div id="preview-body" class="preview-body"></div>
+              </div>
+            </div>
+
+            <div class="editor-stats-bar">
+              <span id="editor-stats">Слов: 0 • ~1 мин чтения</span>
+              <span id="editor-autosave-note">Авточерновик сохраняется локально</span>
+            </div>
+          </div>
 
           <div class="admin-actions-row">
-            <button type="submit" class="mc-btn mc-btn-green">Сохранить пост</button>
-            <button id="post-cancel-btn" type="button" class="slot-btn btn-xs admin-hidden">Отмена</button>
+            <button type="submit" class="mc-btn mc-btn-green">Сохранить запись</button>
+            <button id="publish-gh-btn" type="button" class="mc-btn mc-btn-gold">Опубликовать в GitHub</button>
+            <button id="post-cancel-btn" type="button" class="slot-btn btn-xs admin-hidden">Сбросить форму</button>
           </div>
         </form>
       </div>
 
       <div class="mc-panel">
         <div class="mod-toolbar">
-          <h3 style="margin-bottom: 0;">Все посты (<span id="posts-count">0</span>)</h3>
+          <h3 style="margin-bottom: 0;">Все записи (<span id="posts-count">0</span>)</h3>
           <div class="admin-item-btns">
-            <button id="publish-gh-btn" type="button" class="mc-btn mc-btn-green btn-xs">Опубликовать в GitHub</button>
             <button id="export-posts-btn" type="button" class="slot-btn btn-xs">Скачать posts.json</button>
-            <button id="reset-posts-btn" type="button" class="slot-btn btn-xs btn-danger">Сброс</button>
+            <button id="reset-posts-btn" type="button" class="slot-btn btn-xs btn-danger">Сброс к GitHub</button>
           </div>
         </div>
+
+        <div class="mod-toolbar" style="margin-bottom: 12px;">
+          <input id="admin-posts-search" class="mc-input" type="search" placeholder="Поиск по записям..." style="flex: 1 1 220px;" />
+          <div class="admin-item-btns">
+            <button type="button" class="slot-btn btn-xs active post-filter-btn" data-filter="all">Все</button>
+            <button type="button" class="slot-btn btn-xs post-filter-btn" data-filter="published">Опубликованные</button>
+            <button type="button" class="slot-btn btn-xs post-filter-btn" data-filter="draft">Черновики</button>
+          </div>
+        </div>
+
         <div id="admin-posts-list" class="admin-list"></div>
       </div>
     </section>
@@ -297,7 +502,7 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>© <span id="year">2026</span> VOXEZIO — АДМИН-ПАНЕЛЬ</span>
+      <span>© <span id="year">2026</span> VOXEZIO — СТУДИЯ БЛОГА</span>
       <div class="footer-links">
         <a href="../">Главная</a>
         <a href="../blog/">Блог</a>

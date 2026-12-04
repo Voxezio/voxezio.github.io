@@ -129,6 +129,141 @@ document.addEventListener('DOMContentLoaded', () => {
     return section;
   };
 
+  const renderInlineMd = (parent, text) => {
+    const tokenRe = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\))/g;
+    let lastIdx = 0;
+    let match;
+    while ((match = tokenRe.exec(text)) !== null) {
+      if (match.index > lastIdx) {
+        parent.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+      }
+      const tok = match[0];
+      if (tok.startsWith('**') && tok.endsWith('**')) {
+        const strong = document.createElement('strong');
+        strong.textContent = tok.slice(2, -2);
+        parent.appendChild(strong);
+      } else if (tok.startsWith('*') && tok.endsWith('*')) {
+        const em = document.createElement('em');
+        em.textContent = tok.slice(1, -1);
+        parent.appendChild(em);
+      } else if (tok.startsWith('`') && tok.endsWith('`')) {
+        const code = document.createElement('code');
+        code.textContent = tok.slice(1, -1);
+        parent.appendChild(code);
+      } else if (tok.startsWith('![')) {
+        const m = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(tok);
+        if (m && /^https?:\/\/|^\.\.?\/|^\/[^/]/.test(m[2])) {
+          const img = document.createElement('img');
+          img.alt = m[1];
+          img.src = m[2];
+          parent.appendChild(img);
+        } else {
+          parent.appendChild(document.createTextNode(tok));
+        }
+      } else if (tok.startsWith('[')) {
+        const m = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(tok);
+        if (m && /^https?:\/\/|^\.\.?\/|^\/[^/]|^#/.test(m[2])) {
+          const a = document.createElement('a');
+          a.textContent = m[1];
+          a.href = m[2];
+          if (m[2].startsWith('http')) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+          }
+          parent.appendChild(a);
+        } else {
+          parent.appendChild(document.createTextNode(tok));
+        }
+      }
+      lastIdx = tokenRe.lastIndex;
+    }
+    if (lastIdx < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(lastIdx)));
+    }
+  };
+
+  const renderMarkdownBody = (container, contentInput) => {
+    const raw = Array.isArray(contentInput) ? contentInput.join('\n\n') : String(contentInput || '');
+    const lines = raw.split('\n');
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) {
+        i++;
+        continue;
+      }
+      if (line.trim().startsWith('```')) {
+        const codeLines = [];
+        i++;
+        while (i < lines.length && !lines[i].trim().startsWith('```')) {
+          codeLines.push(lines[i]);
+          i++;
+        }
+        i++;
+        const pre = document.createElement('pre');
+        const code = document.createElement('code');
+        code.textContent = codeLines.join('\n');
+        pre.appendChild(code);
+        container.appendChild(pre);
+        continue;
+      }
+      if (/^---+$/.test(line.trim())) {
+        container.appendChild(document.createElement('hr'));
+        i++;
+        continue;
+      }
+      if (line.startsWith('### ')) {
+        const h4 = document.createElement('h4');
+        renderInlineMd(h4, line.slice(4));
+        container.appendChild(h4);
+        i++;
+        continue;
+      }
+      if (line.startsWith('## ')) {
+        const h3 = document.createElement('h3');
+        renderInlineMd(h3, line.slice(3));
+        container.appendChild(h3);
+        i++;
+        continue;
+      }
+      if (line.startsWith('> ')) {
+        const bq = document.createElement('blockquote');
+        renderInlineMd(bq, line.slice(2));
+        container.appendChild(bq);
+        i++;
+        continue;
+      }
+      if (/^[-*]\s+/.test(line)) {
+        const ul = document.createElement('ul');
+        while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+          const li = document.createElement('li');
+          renderInlineMd(li, lines[i].replace(/^[-*]\s+/, ''));
+          ul.appendChild(li);
+          i++;
+        }
+        container.appendChild(ul);
+        continue;
+      }
+      const paraLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !lines[i].trim().startsWith('```') &&
+        !/^---+$/.test(lines[i].trim()) &&
+        !lines[i].startsWith('## ') &&
+        !lines[i].startsWith('### ') &&
+        !lines[i].startsWith('> ') &&
+        !/^[-*]\s+/.test(lines[i])
+      ) {
+        paraLines.push(lines[i]);
+        i++;
+      }
+      const p = document.createElement('p');
+      renderInlineMd(p, paraLines.join(' '));
+      container.appendChild(p);
+    }
+  };
+
   const renderSinglePost = (post) => {
     if (!postsContainer || !paginationEl) return;
     postsContainer.innerHTML = '';
@@ -153,11 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const body = document.createElement('div');
     body.className = 'blog-post-body';
-    (post.content || [post.summary]).forEach((para) => {
-      const p = document.createElement('p');
-      p.textContent = para;
-      body.appendChild(p);
-    });
+    renderMarkdownBody(body, post.content || [post.summary]);
 
     article.append(buildPostMeta(post), h2, body);
     postsContainer.appendChild(article);
@@ -270,25 +401,24 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('popstate', renderBlog);
 
   const initPosts = async () => {
+    let loaded = [];
     try {
       const overrideRaw = localStorage.getItem(POSTS_OVERRIDE_KEY);
       if (overrideRaw) {
         const parsed = JSON.parse(overrideRaw);
-        if (Array.isArray(parsed)) {
-          allPosts = parsed;
-          renderBlog();
-          return;
-        }
+        if (Array.isArray(parsed)) loaded = parsed;
       }
     } catch (_) {}
 
-    try {
-      const res = await fetch('posts.json');
-      const posts = res.ok ? await res.json() : [];
-      allPosts = Array.isArray(posts) ? posts : [];
-    } catch (_) {
-      allPosts = [];
+    if (!loaded.length) {
+      try {
+        const res = await fetch('posts.json');
+        const posts = res.ok ? await res.json() : [];
+        if (Array.isArray(posts)) loaded = posts;
+      } catch (_) {}
     }
+
+    allPosts = loaded.filter((p) => p.status !== 'draft');
     renderBlog();
   };
 

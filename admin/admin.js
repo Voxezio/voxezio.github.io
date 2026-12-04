@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   const POSTS_OVERRIDE_KEY = 'voxezio_blog_posts_override_v1';
+  const FORM_DRAFT_KEY = 'voxezio_admin_draft_v1';
 
   const toastEl = document.getElementById('mc-toast');
   let toastTimer = null;
@@ -56,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* =========================================================
-   * 2. Tabs Switching
+   * 2. GitHub Auth Bar & Main Tabs
    * ========================================================= */
   const tabPosts = document.getElementById('tab-posts');
   const tabComments = document.getElementById('tab-comments');
@@ -152,10 +153,150 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /* =========================================================
-   * 3. Posts Management (Create, Edit, Delete, Export)
+   * 3. Safe Markdown Renderer (matches blog/blog.js)
+   * ========================================================= */
+  const renderInlineMd = (parent, text) => {
+    const tokenRe = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\))/g;
+    let lastIdx = 0;
+    let match;
+    while ((match = tokenRe.exec(text)) !== null) {
+      if (match.index > lastIdx) {
+        parent.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+      }
+      const tok = match[0];
+      if (tok.startsWith('**') && tok.endsWith('**')) {
+        const strong = document.createElement('strong');
+        strong.textContent = tok.slice(2, -2);
+        parent.appendChild(strong);
+      } else if (tok.startsWith('*') && tok.endsWith('*')) {
+        const em = document.createElement('em');
+        em.textContent = tok.slice(1, -1);
+        parent.appendChild(em);
+      } else if (tok.startsWith('`') && tok.endsWith('`')) {
+        const code = document.createElement('code');
+        code.textContent = tok.slice(1, -1);
+        parent.appendChild(code);
+      } else if (tok.startsWith('![')) {
+        const m = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(tok);
+        if (m && /^https?:\/\/|^\.\.?\/|^\/[^/]/.test(m[2])) {
+          const img = document.createElement('img');
+          img.alt = m[1];
+          img.src = m[2];
+          parent.appendChild(img);
+        } else {
+          parent.appendChild(document.createTextNode(tok));
+        }
+      } else if (tok.startsWith('[')) {
+        const m = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(tok);
+        if (m && /^https?:\/\/|^\.\.?\/|^\/[^/]|^#/.test(m[2])) {
+          const a = document.createElement('a');
+          a.textContent = m[1];
+          a.href = m[2];
+          if (m[2].startsWith('http')) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+          }
+          parent.appendChild(a);
+        } else {
+          parent.appendChild(document.createTextNode(tok));
+        }
+      }
+      lastIdx = tokenRe.lastIndex;
+    }
+    if (lastIdx < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(lastIdx)));
+    }
+  };
+
+  const renderMarkdownBody = (container, raw) => {
+    container.innerHTML = '';
+    const lines = String(raw || '').split('\n');
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) {
+        i++;
+        continue;
+      }
+      if (line.trim().startsWith('```')) {
+        const codeLines = [];
+        i++;
+        while (i < lines.length && !lines[i].trim().startsWith('```')) {
+          codeLines.push(lines[i]);
+          i++;
+        }
+        i++;
+        const pre = document.createElement('pre');
+        const code = document.createElement('code');
+        code.textContent = codeLines.join('\n');
+        pre.appendChild(code);
+        container.appendChild(pre);
+        continue;
+      }
+      if (/^---+$/.test(line.trim())) {
+        container.appendChild(document.createElement('hr'));
+        i++;
+        continue;
+      }
+      if (line.startsWith('### ')) {
+        const h4 = document.createElement('h4');
+        renderInlineMd(h4, line.slice(4));
+        container.appendChild(h4);
+        i++;
+        continue;
+      }
+      if (line.startsWith('## ')) {
+        const h3 = document.createElement('h3');
+        renderInlineMd(h3, line.slice(3));
+        container.appendChild(h3);
+        i++;
+        continue;
+      }
+      if (line.startsWith('> ')) {
+        const bq = document.createElement('blockquote');
+        renderInlineMd(bq, line.slice(2));
+        container.appendChild(bq);
+        i++;
+        continue;
+      }
+      if (/^[-*]\s+/.test(line)) {
+        const ul = document.createElement('ul');
+        while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+          const li = document.createElement('li');
+          renderInlineMd(li, lines[i].replace(/^[-*]\s+/, ''));
+          ul.appendChild(li);
+          i++;
+        }
+        container.appendChild(ul);
+        continue;
+      }
+      const paraLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !lines[i].trim().startsWith('```') &&
+        !/^---+$/.test(lines[i].trim()) &&
+        !lines[i].startsWith('## ') &&
+        !lines[i].startsWith('### ') &&
+        !lines[i].startsWith('> ') &&
+        !/^[-*]\s+/.test(lines[i])
+      ) {
+        paraLines.push(lines[i]);
+        i++;
+      }
+      const p = document.createElement('p');
+      renderInlineMd(p, paraLines.join(' '));
+      container.appendChild(p);
+    }
+  };
+
+  /* =========================================================
+   * 4. Rich Blog Editor (Toolbar, Live Preview, Drafts, Publish)
    * ========================================================= */
   let posts = [];
   let idTouched = false;
+  let postFilter = 'all';
+  let postSearchQuery = '';
 
   const postForm = document.getElementById('post-form');
   const postFormTitle = document.getElementById('post-form-title');
@@ -163,12 +304,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const titleInput = document.getElementById('post-title');
   const idInput = document.getElementById('post-id');
   const dateInput = document.getElementById('post-date');
+  const statusSelect = document.getElementById('post-status');
   const tagsInput = document.getElementById('post-tags');
   const summaryInput = document.getElementById('post-summary');
   const contentInput = document.getElementById('post-content');
   const cancelBtn = document.getElementById('post-cancel-btn');
   const postsListEl = document.getElementById('admin-posts-list');
   const postsCountEl = document.getElementById('posts-count');
+  const previewTitleEl = document.getElementById('preview-title');
+  const previewBodyEl = document.getElementById('preview-body');
+  const editorStatsEl = document.getElementById('editor-stats');
+  const editorWorkspaceEl = document.getElementById('editor-workspace');
+  const editorPreviewEl = document.getElementById('editor-preview');
+  const searchPostsInput = document.getElementById('admin-posts-search');
 
   const todayFormatted = () => new Date().toLocaleDateString('ru-RU');
   if (dateInput && !dateInput.value) dateInput.value = todayFormatted();
@@ -182,14 +330,153 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/-+/g, '-')
       .slice(0, 48) || `post-${Date.now()}`;
 
+  const updateEditorPreviewAndStats = () => {
+    const rawText = contentInput?.value || '';
+    if (previewTitleEl) {
+      previewTitleEl.textContent = titleInput?.value.trim() || 'Предпросмотр статьи';
+    }
+    if (previewBodyEl) {
+      if (rawText.trim()) {
+        renderMarkdownBody(previewBodyEl, rawText);
+      } else {
+        previewBodyEl.innerHTML = '';
+        const p = document.createElement('p');
+        p.textContent = 'Здесь в реальном времени отобразится оформленный текст вашей статьи.';
+        previewBodyEl.appendChild(p);
+      }
+    }
+    if (editorStatsEl) {
+      const words = rawText.trim() ? rawText.trim().split(/\s+/).length : 0;
+      const mins = Math.max(1, Math.ceil(words / 180));
+      editorStatsEl.textContent = `Слов: ${words} • ~${mins} мин чтения`;
+    }
+  };
+
+  const saveFormDraft = () => {
+    try {
+      localStorage.setItem(
+        FORM_DRAFT_KEY,
+        JSON.stringify({
+          origId: origIdInput?.value || '',
+          title: titleInput?.value || '',
+          id: idInput?.value || '',
+          date: dateInput?.value || '',
+          status: statusSelect?.value || 'published',
+          tags: tagsInput?.value || '',
+          summary: summaryInput?.value || '',
+          content: contentInput?.value || ''
+        })
+      );
+    } catch (_) {}
+  };
+
+  const restoreFormDraft = () => {
+    try {
+      const raw = localStorage.getItem(FORM_DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || (!d.title && !d.content && !d.summary)) return;
+      if (origIdInput) origIdInput.value = d.origId || '';
+      if (titleInput) titleInput.value = d.title || '';
+      if (idInput) idInput.value = d.id || '';
+      if (dateInput && d.date) dateInput.value = d.date;
+      if (statusSelect && d.status) statusSelect.value = d.status;
+      if (tagsInput) tagsInput.value = d.tags || '';
+      if (summaryInput) summaryInput.value = d.summary || '';
+      if (contentInput) contentInput.value = d.content || '';
+      if (d.origId && postFormTitle) {
+        postFormTitle.textContent = `Редактирование: ${d.origId}`;
+        cancelBtn?.classList.remove('admin-hidden');
+        idTouched = true;
+      }
+    } catch (_) {}
+  };
+
+  // Editor Mode Switcher (edit / split / preview)
+  document.querySelectorAll('.editor-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.editor-mode-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const mode = btn.dataset.mode;
+      editorWorkspaceEl?.classList.toggle('split', mode === 'split');
+      contentInput?.classList.toggle('admin-hidden', mode === 'preview');
+      editorPreviewEl?.classList.toggle('admin-hidden', mode === 'edit');
+    });
+  });
+
+  // Markdown Toolbar
+  const applyMarkdownAction = (action) => {
+    if (!contentInput) return;
+    const start = contentInput.selectionStart || 0;
+    const end = contentInput.selectionEnd || 0;
+    const val = contentInput.value;
+    const selected = val.slice(start, end);
+
+    let replacement = '';
+    let cursorOffset = 0;
+
+    if (action === 'bold') {
+      const inner = selected || 'жирный текст';
+      replacement = `**${inner}**`;
+      cursorOffset = selected ? replacement.length : 2;
+    } else if (action === 'italic') {
+      const inner = selected || 'курсив';
+      replacement = `*${inner}*`;
+      cursorOffset = selected ? replacement.length : 1;
+    } else if (action === 'h2') {
+      replacement = `\n## ${selected || 'Заголовок'}\n`;
+    } else if (action === 'h3') {
+      replacement = `\n### ${selected || 'Подзаголовок'}\n`;
+    } else if (action === 'code') {
+      replacement = `\`${selected || 'код'}\``;
+    } else if (action === 'codeblock') {
+      replacement = `\n\`\`\`\n${selected || 'console.log("Hello");'}\n\`\`\`\n`;
+    } else if (action === 'quote') {
+      replacement = `\n> ${selected || 'Цитата'}\n`;
+    } else if (action === 'list') {
+      const lines = (selected || 'Пункт 1\nПункт 2')
+        .split('\n')
+        .map((l) => `- ${l}`)
+        .join('\n');
+      replacement = `\n${lines}\n`;
+    } else if (action === 'link') {
+      replacement = `[${selected || 'Текст ссылки'}](https://example.com)`;
+    } else if (action === 'image') {
+      replacement = `![${selected || 'Описание'}](https://example.com/image.png)`;
+    } else if (action === 'hr') {
+      replacement = `\n---\n`;
+    }
+
+    contentInput.value = val.slice(0, start) + replacement + val.slice(end);
+    const nextPos = cursorOffset ? start + cursorOffset : start + replacement.length;
+    contentInput.focus();
+    contentInput.setSelectionRange(nextPos, nextPos);
+    updateEditorPreviewAndStats();
+    saveFormDraft();
+  };
+
+  document.querySelectorAll('#editor-toolbar .tb-btn').forEach((btn) => {
+    btn.addEventListener('click', () => applyMarkdownAction(btn.dataset.md));
+  });
+
   titleInput?.addEventListener('input', () => {
     if (!idTouched && !origIdInput.value && idInput) {
       idInput.value = slugify(titleInput.value);
     }
+    updateEditorPreviewAndStats();
+    saveFormDraft();
   });
 
   idInput?.addEventListener('input', () => {
     idTouched = true;
+    saveFormDraft();
+  });
+
+  [dateInput, statusSelect, tagsInput, summaryInput, contentInput].forEach((el) => {
+    el?.addEventListener('input', () => {
+      updateEditorPreviewAndStats();
+      saveFormDraft();
+    });
   });
 
   const savePostsOverride = () => {
@@ -203,30 +490,47 @@ document.addEventListener('DOMContentLoaded', () => {
     if (titleInput) titleInput.value = '';
     if (idInput) idInput.value = '';
     if (dateInput) dateInput.value = todayFormatted();
+    if (statusSelect) statusSelect.value = 'published';
     if (tagsInput) tagsInput.value = '';
     if (summaryInput) summaryInput.value = '';
     if (contentInput) contentInput.value = '';
-    if (postFormTitle) postFormTitle.textContent = 'Создать пост';
+    if (postFormTitle) postFormTitle.textContent = 'Новая запись';
     cancelBtn?.classList.add('admin-hidden');
     idTouched = false;
+    localStorage.removeItem(FORM_DRAFT_KEY);
+    updateEditorPreviewAndStats();
   };
 
   cancelBtn?.addEventListener('click', resetPostForm);
 
   const renderAdminPosts = () => {
     if (!postsListEl) return;
+    const q = postSearchQuery.trim().toLowerCase();
+    const filtered = posts.filter((p) => {
+      const st = p.status || 'published';
+      const statusOk = postFilter === 'all' || st === postFilter;
+      const searchOk =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        (p.tags || []).join(' ').toLowerCase().includes(q);
+      return statusOk && searchOk;
+    });
+
     if (postsCountEl) postsCountEl.textContent = String(posts.length);
     postsListEl.innerHTML = '';
 
-    if (!posts.length) {
+    if (!filtered.length) {
       const empty = document.createElement('div');
       empty.className = 'releases-empty';
-      empty.textContent = 'Постов пока нет.';
+      empty.textContent = 'Постов по выбранным параметрам нет.';
       postsListEl.appendChild(empty);
       return;
     }
 
-    posts.forEach((post) => {
+    filtered.forEach((post) => {
+      const realIdx = posts.indexOf(post);
+      const st = post.status || 'published';
       const card = document.createElement('div');
       card.className = 'admin-item-card';
 
@@ -237,11 +541,19 @@ document.addEventListener('DOMContentLoaded', () => {
       title.className = 'admin-item-title';
       title.textContent = post.title;
 
-      const meta = document.createElement('div');
+      const rightMeta = document.createElement('div');
+      rightMeta.className = 'admin-item-btns';
+
+      const badge = document.createElement('span');
+      badge.className = `status-badge ${st === 'draft' ? 'status-pending' : 'status-approved'}`;
+      badge.textContent = st === 'draft' ? 'Черновик' : 'Опубликован';
+
+      const meta = document.createElement('span');
       meta.className = 'admin-item-meta';
       meta.textContent = `${post.date} • #${post.id}`;
 
-      head.append(title, meta);
+      rightMeta.append(meta, badge);
+      head.append(title, rightMeta);
 
       const summary = document.createElement('div');
       summary.className = 'admin-item-meta';
@@ -259,14 +571,70 @@ document.addEventListener('DOMContentLoaded', () => {
         if (titleInput) titleInput.value = post.title;
         if (idInput) idInput.value = post.id;
         if (dateInput) dateInput.value = post.date;
+        if (statusSelect) statusSelect.value = st;
         if (tagsInput) tagsInput.value = (post.tags || []).join(', ');
         if (summaryInput) summaryInput.value = post.summary;
-        if (contentInput) contentInput.value = (post.content || []).join('\n\n');
+        if (contentInput) {
+          contentInput.value = Array.isArray(post.content) ? post.content.join('\n\n') : String(post.content || '');
+        }
         if (postFormTitle) postFormTitle.textContent = `Редактирование: ${post.id}`;
         cancelBtn?.classList.remove('admin-hidden');
         idTouched = true;
+        updateEditorPreviewAndStats();
+        saveFormDraft();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
+
+      const dupBtn = document.createElement('button');
+      dupBtn.type = 'button';
+      dupBtn.className = 'slot-btn btn-xs';
+      dupBtn.textContent = 'Дублировать';
+      dupBtn.addEventListener('click', () => {
+        const copy = {
+          ...post,
+          id: `${post.id}-copy`,
+          title: `${post.title} (копия)`,
+          status: 'draft'
+        };
+        posts.splice(realIdx + 1, 0, copy);
+        savePostsOverride();
+        renderAdminPosts();
+        showToast('Создана копия (черновик)');
+      });
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'slot-btn btn-xs';
+      upBtn.textContent = '↑';
+      upBtn.title = 'Выше';
+      upBtn.disabled = realIdx <= 0;
+      upBtn.addEventListener('click', () => {
+        if (realIdx <= 0) return;
+        [posts[realIdx - 1], posts[realIdx]] = [posts[realIdx], posts[realIdx - 1]];
+        savePostsOverride();
+        renderAdminPosts();
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'slot-btn btn-xs';
+      downBtn.textContent = '↓';
+      downBtn.title = 'Ниже';
+      downBtn.disabled = realIdx >= posts.length - 1;
+      downBtn.addEventListener('click', () => {
+        if (realIdx >= posts.length - 1) return;
+        [posts[realIdx + 1], posts[realIdx]] = [posts[realIdx], posts[realIdx + 1]];
+        savePostsOverride();
+        renderAdminPosts();
+      });
+
+      const openLink = document.createElement('a');
+      openLink.href = `../blog/?post=${encodeURIComponent(post.id)}`;
+      openLink.target = '_blank';
+      openLink.rel = 'noopener noreferrer';
+      openLink.className = 'slot-btn btn-xs';
+      openLink.style.textDecoration = 'none';
+      openLink.textContent = 'Открыть ↗';
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -279,11 +647,25 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Пост удалён');
       });
 
-      btns.append(editBtn, delBtn);
+      btns.append(editBtn, dupBtn, upBtn, downBtn, openLink, delBtn);
       card.append(head, summary, btns);
       postsListEl.appendChild(card);
     });
   };
+
+  searchPostsInput?.addEventListener('input', (e) => {
+    postSearchQuery = e.target.value;
+    renderAdminPosts();
+  });
+
+  document.querySelectorAll('.post-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.post-filter-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      postFilter = btn.dataset.filter || 'all';
+      renderAdminPosts();
+    });
+  });
 
   postForm?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -291,29 +673,35 @@ document.addEventListener('DOMContentLoaded', () => {
     const newId = idInput?.value.trim() || slugify(titleInput?.value || '');
     const title = titleInput?.value.trim();
     const date = dateInput?.value.trim() || todayFormatted();
+    const status = statusSelect?.value || 'published';
     const tags = (tagsInput?.value || '')
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
     const summary = summaryInput?.value.trim();
-    const content = (contentInput?.value || '')
-      .split(/\n\s*\n/)
-      .map((p) => p.trim())
-      .filter(Boolean);
+    const rawBody = (contentInput?.value || '').trim();
 
-    if (!title || !summary || !content.length) return;
+    if (!title || !summary || !rawBody) return;
 
-    const newPost = { id: newId, date, tags, title, summary, content };
+    const newPost = {
+      id: newId,
+      date,
+      status,
+      tags,
+      title,
+      summary,
+      content: rawBody.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+    };
 
     if (origId) {
       const idx = posts.findIndex((p) => p.id === origId);
       if (idx !== -1) posts[idx] = newPost;
       else posts.unshift(newPost);
-      showToast('Пост обновлён');
+      showToast('Запись обновлена');
     } else {
       posts = posts.filter((p) => p.id !== newId);
       posts.unshift(newPost);
-      showToast('Пост создан');
+      showToast('Запись сохранена');
     }
 
     savePostsOverride();
@@ -323,12 +711,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('publish-gh-btn')?.addEventListener('click', async () => {
     if (!window.VoxezioGitHub?.getToken()) {
-      showToast('Сначала войдите через GitHub');
+      showToast('Сначала войдите через GitHub вверху страницы');
       return;
     }
     try {
       await window.VoxezioGitHub.publishPostsJson(posts);
-      showToast('posts.json опубликован в GitHub!');
+      showToast('Блог опубликован в GitHub!');
     } catch (err) {
       showToast(`Ошибка: ${err.message}`);
     }
@@ -348,7 +736,7 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.removeItem(POSTS_OVERRIDE_KEY);
     await loadPosts();
     resetPostForm();
-    showToast('Восстановлены посты из posts.json');
+    showToast('Загружены посты с GitHub');
   });
 
   const loadPosts = async () => {
@@ -374,7 +762,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   /* =========================================================
-   * 4. Comment Moderation (GitHub Discussions via GraphQL)
+   * 5. Comment Moderation (GitHub Discussions via GraphQL)
    * ========================================================= */
   const commentsListEl = document.getElementById('admin-comments-list');
 
@@ -479,7 +867,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   /* =========================================================
-   * 5. Voxel Stars Background & Init
+   * 6. Voxel Stars Background & Init
    * ========================================================= */
   const canvas = document.getElementById('mc-bg-canvas');
   const ctx = canvas ? canvas.getContext('2d') : null;
@@ -521,7 +909,10 @@ document.addEventListener('DOMContentLoaded', () => {
     requestAnimationFrame(draw);
   }
 
+  restoreFormDraft();
+  updateEditorPreviewAndStats();
   loadPosts();
+
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
 });
