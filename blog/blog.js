@@ -403,18 +403,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const initPosts = async () => {
     let loaded = [];
     try {
-      const overrideRaw = localStorage.getItem(POSTS_OVERRIDE_KEY);
-      if (overrideRaw) {
-        const parsed = JSON.parse(overrideRaw);
-        if (Array.isArray(parsed)) loaded = parsed;
-      }
+      const res = await fetch('posts.json', { cache: 'no-cache' });
+      const posts = res.ok ? await res.json() : [];
+      if (Array.isArray(posts)) loaded = posts;
     } catch (_) {}
 
     if (!loaded.length) {
       try {
-        const res = await fetch('posts.json');
-        const posts = res.ok ? await res.json() : [];
-        if (Array.isArray(posts)) loaded = posts;
+        const overrideRaw = localStorage.getItem(POSTS_OVERRIDE_KEY);
+        if (overrideRaw) {
+          const parsed = JSON.parse(overrideRaw);
+          if (Array.isArray(parsed)) loaded = parsed;
+        }
       } catch (_) {}
     }
 

@@ -716,6 +716,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     try {
       await window.VoxezioGitHub.publishPostsJson(posts);
+      localStorage.removeItem(POSTS_OVERRIDE_KEY);
       showToast('Блог опубликован в GitHub!');
     } catch (err) {
       showToast(`Ошибка: ${err.message}`);
