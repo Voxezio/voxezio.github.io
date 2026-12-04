@@ -16,7 +16,7 @@
       "```js\n// Пример блока кода\nfunction greet(player) {\n  return `Привет, ${player}!`;\n}\nconsole.log(greet('Voxezio'));\n```",
       "---",
       "Также поддерживается вставка изображений и внешних ссылок, например на [GitHub профиль](https://github.com/voxezio):",
-      "![Логотип Voxezio](../voxezio.png)"
+      "![Логотип Voxezio](../resources/voxezio.png)"
     ]
   }
 ]

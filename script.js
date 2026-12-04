@@ -420,7 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (canvas && typeof THREE !== 'undefined') {
     threeScene = new THREE.Scene();
-    threeScene.fog = new THREE.FogExp2(0x0b0d10, 0.042);
+    threeScene.fog = new THREE.FogExp2(0x0b0d10, 0.048);
 
     threeCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
     threeCamera.position.z = 16;
@@ -429,49 +429,68 @@ document.addEventListener('DOMContentLoaded', () => {
     threeRenderer.setSize(window.innerWidth, window.innerHeight);
     threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-    threeScene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    threeScene.add(new THREE.AmbientLight(0xffffff, 0.78));
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.55);
     dirLight.position.set(8, 12, 10);
     threeScene.add(dirLight);
 
-    const emeraldLight = new THREE.PointLight(0x55ff55, 1.5, 45);
-    emeraldLight.position.set(7, 6, 8);
-    threeScene.add(emeraldLight);
-
-    const aquaLight = new THREE.PointLight(0x55ffff, 1.3, 45);
-    aquaLight.position.set(-7, -5, 8);
-    threeScene.add(aquaLight);
-
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const texLoader = new THREE.TextureLoader();
+    const resPrefix = /\/(blog|admin)\//.test(window.location.pathname) ? '../resources/' : 'resources/';
 
-    const blockColors = [0x4caf50, 0x38bdf8, 0xffaa00, 0xa855f7, 0xef4444];
+    const loadPixelTex = (file) => {
+      const tex = texLoader.load(`${resPrefix}${file}`);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      return new THREE.MeshLambertMaterial({ map: tex });
+    };
+
+    const grassTopMat = loadPixelTex('grass_top.png');
+    const grassSideMat = loadPixelTex('grass_side.png');
+    const dirtMat = loadPixelTex('dirt.png');
+    const tntSideMat = loadPixelTex('tnt_side.png');
+    const tntTopMat = loadPixelTex('tnt_top.png');
+
+    // Pool of random textured Minecraft block materials
+    const blockMaterials = [
+      [grassSideMat, grassSideMat, grassTopMat, dirtMat, grassSideMat, grassSideMat], // Grass block
+      [tntSideMat, tntSideMat, tntTopMat, tntTopMat, tntSideMat, tntSideMat],         // TNT block
+      loadPixelTex('diamond_ore.png'),
+      loadPixelTex('gold_ore.png'),
+      loadPixelTex('emerald_ore.png'),
+      loadPixelTex('amethyst_block.png'),
+      loadPixelTex('oak_planks.png'),
+      loadPixelTex('obsidian.png'),
+      dirtMat
+    ];
+
     const blockCount = window.innerWidth <= 680 ? 24 : 44;
 
     for (let i = 0; i < blockCount; i++) {
-      const colorHex = blockColors[i % blockColors.length];
-      const mat = new THREE.MeshStandardMaterial({
-        color: colorHex,
-        roughness: 0.45,
-        metalness: 0.25
-      });
-
+      const mat = blockMaterials[Math.floor(Math.random() * blockMaterials.length)];
       const mesh = new THREE.Mesh(boxGeo, mat);
 
-      const scale = Math.random() * 0.8 + 0.5;
-      mesh.scale.set(scale, scale, scale);
+      const baseScale = Math.random() * 0.8 + 0.85;
+      mesh.scale.set(baseScale, baseScale, baseScale);
 
+      // Keep a clear corridor near camera; blocks far away can still fill center
+      const baseX = (Math.random() - 0.5) * 34;
       const baseY = (Math.random() - 0.5) * 24;
+
       mesh.position.set(
-        (Math.random() - 0.5) * 32,
+        baseX,
         baseY,
-        Math.random() * 38 - 24
+        Math.random() * 47 - 28
       );
       mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
 
       threeScene.add(mesh);
       threeBlocks.push({
         mesh,
+        baseScale,
+        baseX,
         baseY,
         speed: Math.random() * 0.025 + 0.012,
         vrx: (Math.random() - 0.5) * 0.012,
@@ -484,6 +503,87 @@ document.addEventListener('DOMContentLoaded', () => {
       threeCamera.aspect = window.innerWidth / window.innerHeight;
       threeCamera.updateProjectionMatrix();
       threeRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  }
+
+  /* =========================================================
+   * 6b. Hero 3D Voxel Showcase (Three.js WebGL — zero CSS seam artifacts)
+   * ========================================================= */
+  const heroCanvas = document.getElementById('hero-3d-canvas');
+  let heroScene = null;
+  let heroCamera = null;
+  let heroRenderer = null;
+  let heroGroup = null;
+  const heroOrbits = [];
+
+  if (heroCanvas && typeof THREE !== 'undefined') {
+    const heroStageEl = document.getElementById('hero-3d-stage');
+    const w = heroStageEl ? heroStageEl.clientWidth : 400;
+    const h = heroStageEl ? heroStageEl.clientHeight : 360;
+
+    heroScene = new THREE.Scene();
+    heroCamera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 50);
+    heroCamera.position.set(0, 0, 7.2);
+
+    heroRenderer = new THREE.WebGLRenderer({ canvas: heroCanvas, antialias: true, alpha: true });
+    heroRenderer.setSize(w, h);
+    heroRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    heroScene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const hDir = new THREE.DirectionalLight(0xffffff, 0.55);
+    hDir.position.set(5, 8, 6);
+    heroScene.add(hDir);
+
+    const hLoader = new THREE.TextureLoader();
+    const hPrefix = /\/(blog|admin)\//.test(window.location.pathname) ? '../resources/' : 'resources/';
+    const makeHeroMat = (file) => {
+      const tex = hLoader.load(`${hPrefix}${file}`);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      return new THREE.MeshLambertMaterial({ map: tex });
+    };
+
+    const gTop = makeHeroMat('grass_top.png');
+    const gSide = makeHeroMat('grass_side.png');
+    const gDirt = makeHeroMat('dirt.png');
+    const tSide = makeHeroMat('tnt_side.png');
+    const tTop = makeHeroMat('tnt_top.png');
+
+    heroGroup = new THREE.Group();
+    heroGroup.rotation.set(0.35, -0.62, 0);
+    heroScene.add(heroGroup);
+
+    const mainMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 2.1, 2.1),
+      [gSide, gSide, gTop, gDirt, gSide, gSide]
+    );
+    heroGroup.add(mainMesh);
+
+    const orbitConfigs = [
+      { pos: [2.15, 1.35, 0.35], size: 0.78, mat: makeHeroMat('diamond_ore.png'), speed: 1.1, phase: 0 },
+      { pos: [-2.15, -1.25, 0.45], size: 0.76, mat: [tSide, tSide, tTop, tTop, tSide, tSide], speed: 0.95, phase: 1.5 },
+      { pos: [-1.85, 1.45, -0.35], size: 0.64, mat: makeHeroMat('emerald_ore.png'), speed: 1.25, phase: 2.8 },
+      { pos: [1.95, -1.25, -0.25], size: 0.58, mat: makeHeroMat('gold_ore.png'), speed: 1.05, phase: 4.1 }
+    ];
+
+    orbitConfigs.forEach((cfg) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(cfg.size, cfg.size, cfg.size), cfg.mat);
+      m.position.set(...cfg.pos);
+      m.rotation.set(0.3, 0.5, 0);
+      heroGroup.add(m);
+      heroOrbits.push({ mesh: m, baseY: cfg.pos[1], speed: cfg.speed, phase: cfg.phase });
+    });
+
+    window.addEventListener('resize', () => {
+      if (!heroStageEl || !heroCamera || !heroRenderer) return;
+      const nw = heroStageEl.clientWidth;
+      const nh = heroStageEl.clientHeight;
+      if (nw > 0 && nh > 0) {
+        heroCamera.aspect = nw / nh;
+        heroCamera.updateProjectionMatrix();
+        heroRenderer.setSize(nw, nh);
+      }
     });
   }
 
@@ -500,18 +600,26 @@ document.addEventListener('DOMContentLoaded', () => {
     lastScrollY = scrollY;
     scrollVelocity = Math.max(-28, Math.min(28, scrollVelocity * 0.88 + deltaScroll * 0.35));
 
-    // Update Hero 3D Rig (calm isometric levitation + breathing sway)
-    if (heroRig && !prefersReducedMotion) {
-      idleTime += 0.025;
-      const floatY = Math.sin(idleTime * 1.5) * 7;
-      const swayY = Math.sin(idleTime * 0.85) * 7;
-      const swayX = Math.cos(idleTime * 1.05) * 3.5;
-      heroMouseX += (((smoothMouseX - 0.5) * 20) - heroMouseX) * 0.1;
-      heroMouseY += (((smoothMouseY - 0.5) * -14) - heroMouseY) * 0.1;
-      const heroZoom = 1 + Math.min(0.1, (scrollY / Math.max(1, vh)) * 0.12);
-      const tiltX = rigRotX + swayX + heroMouseY;
-      const tiltY = rigRotY + swayY + heroMouseX;
-      heroRig.style.transform = `translateY(${floatY.toFixed(1)}px) scale(${heroZoom.toFixed(3)}) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
+    // Update Hero 3D Showcase (Three.js WebGL — smooth levitation + mouse tilt + scroll zoom)
+    if (heroRenderer && heroScene && heroCamera && heroGroup) {
+      if (!prefersReducedMotion) {
+        idleTime += 0.025;
+        heroMouseX += (((smoothMouseX - 0.5) * 0.35) - heroMouseX) * 0.1;
+        heroMouseY += (((smoothMouseY - 0.5) * 0.25) - heroMouseY) * 0.1;
+
+        heroGroup.position.y = Math.sin(idleTime * 1.5) * 0.14;
+        heroGroup.rotation.x = 0.35 + Math.cos(idleTime * 1.05) * 0.06 + heroMouseY;
+        heroGroup.rotation.y = -0.62 + Math.sin(idleTime * 0.85) * 0.14 + heroMouseX;
+        const hZoom = 1 + Math.min(0.1, (scrollY / Math.max(1, vh)) * 0.12);
+        heroGroup.scale.set(hZoom, hZoom, hZoom);
+
+        heroOrbits.forEach((o) => {
+          o.mesh.position.y = o.baseY + Math.sin(idleTime * o.speed + o.phase) * 0.16;
+          o.mesh.rotation.y += 0.008 * o.speed;
+          o.mesh.rotation.x += 0.004 * o.speed;
+        });
+      }
+      heroRenderer.render(heroScene, heroCamera);
     }
 
     // Smooth lerped 3D Tilt Cards
@@ -536,14 +644,29 @@ document.addEventListener('DOMContentLoaded', () => {
       threeBlocks.forEach((b) => {
         if (!prefersReducedMotion) {
           b.mesh.position.z += b.speed + scrollVelocity * 0.045;
-          if (b.mesh.position.z > 14) b.mesh.position.z = -24;
-          else if (b.mesh.position.z < -24) b.mesh.position.z = 14;
+          if (b.mesh.position.z > 19) b.mesh.position.z = -28;
+          else if (b.mesh.position.z < -28) b.mesh.position.z = 19;
 
           b.mesh.rotation.x += b.vrx;
           b.mesh.rotation.y += b.vry;
         }
         const wrappedY = ((((b.baseY + scrollY * 0.008) + 12) % 24) + 24) % 24 - 12;
         b.mesh.position.y = wrappedY;
+
+        // Smoothly part blocks away from camera lens if they approach dead-center
+        const z = b.mesh.position.z;
+        let px = b.baseX;
+        if (z > 4 && Math.abs(px) < 3.8 && Math.abs(wrappedY) < 2.8) {
+          const push = Math.min(1, (z - 4) / 10);
+          px = px >= 0 ? px + (3.8 - px) * push : px - (3.8 + px) * push;
+        }
+        b.mesh.position.x = px;
+
+        // Smooth scale fade-in from deep fog (-28..-18) and smooth fade-out behind camera (14..19)
+        const farFade = Math.max(0.001, Math.min(1, (z + 28) / 10));
+        const nearFade = z > 14 ? Math.max(0.001, 1 - (z - 14) / 5) : 1;
+        const s = b.baseScale * farFade * nearFade;
+        b.mesh.scale.set(s, s, s);
       });
 
       threeRenderer.render(threeScene, threeCamera);

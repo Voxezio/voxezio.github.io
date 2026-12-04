@@ -397,9 +397,13 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  perspective: 900px;
-  transform-style: preserve-3d;
   user-select: none;
+}
+
+#hero-3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .voxel-rig {
@@ -429,16 +433,15 @@ button {
   height: var(--size);
   background-size: 100% 100%;
   image-rendering: pixelated;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
   backface-visibility: hidden;
 }
 
-.mc-face.front  { transform: rotateY(0deg) translateZ(var(--half)) scale(1.005); }
-.mc-face.back   { transform: rotateY(180deg) translateZ(var(--half)) scale(1.005); }
-.mc-face.right  { transform: rotateY(90deg) translateZ(var(--half)) scale(1.005); filter: brightness(0.86); }
-.mc-face.left   { transform: rotateY(-90deg) translateZ(var(--half)) scale(1.005); filter: brightness(0.86); }
-.mc-face.top    { transform: rotateX(90deg) translateZ(var(--half)) scale(1.005); filter: brightness(1.08); }
-.mc-face.bottom { transform: rotateX(-90deg) translateZ(var(--half)) scale(1.005); filter: brightness(0.65); }
+.mc-face.front  { transform: rotateY(0deg) translateZ(var(--half)) scale(1.002); }
+.mc-face.back   { transform: rotateY(180deg) translateZ(var(--half)) scale(1.002); }
+.mc-face.right  { transform: rotateY(90deg) translateZ(var(--half)) scale(1.002); filter: brightness(0.86); }
+.mc-face.left   { transform: rotateY(-90deg) translateZ(var(--half)) scale(1.002); filter: brightness(0.86); }
+.mc-face.top    { transform: rotateX(90deg) translateZ(var(--half)) scale(1.002); filter: brightness(1.08); }
+.mc-face.bottom { transform: rotateX(-90deg) translateZ(var(--half)) scale(1.002); filter: brightness(0.65); }
 
 /* Orbiting mini blocks */
 .orbit-1 {
