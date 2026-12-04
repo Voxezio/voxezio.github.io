@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Блог — Склад Voxezio</title>
+  <meta name="description" content="Заметки, дневник разработки и статьи Voxezio в стиле Minecraft." />
+  <link rel="stylesheet" href="../styles.css" />
+  <script defer src="../gh-auth.js"></script>
+  <script defer src="blog.js"></script>
+  <style>
+    .blog-header {
+      padding: 44px 0 24px;
+    }
+
+    .blog-posts {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding-bottom: 24px;
+    }
+
+    .blog-post-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-family: var(--font-mc);
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
+    .blog-post-date {
+      padding: 3px 8px;
+      background: var(--bg-slot);
+      border: 2px solid #08090c;
+      color: var(--mc-aqua);
+    }
+
+    .blog-post-card h2 {
+      font-family: var(--font-mc);
+      font-size: 1.45rem;
+      color: #fff;
+      text-shadow: 2px 2px 0 #000;
+      margin-bottom: 12px;
+    }
+
+    .blog-title-link {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .blog-title-link:hover {
+      color: var(--mc-green);
+    }
+
+    .blog-post-body {
+      color: var(--text-dim);
+      font-size: 0.94rem;
+      margin-bottom: 16px;
+    }
+
+    .blog-post-body p + p {
+      margin-top: 10px;
+    }
+
+    .blog-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .blog-back-btn {
+      align-self: flex-start;
+      width: auto;
+      padding: 10px 16px;
+    }
+
+    .blog-pagination {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 40px;
+    }
+
+    .page-btn {
+      width: auto;
+      padding: 9px 14px;
+      text-align: center;
+    }
+
+    .page-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Comments Panel */
+    .blog-comments-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .comment-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .comment-textarea {
+      resize: vertical;
+      min-height: 84px;
+    }
+
+    .comments-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .comment-card {
+      padding: 12px 14px;
+      background: var(--bg-slot);
+      border: 2px solid #08090c;
+      box-shadow:
+        inset 2px 2px 0 rgba(0, 0, 0, 0.65),
+        inset -2px -2px 0 rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .comment-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--font-mc);
+      font-size: 0.8rem;
+    }
+
+    .comment-author {
+      color: var(--mc-green);
+    }
+
+    .comment-date {
+      color: var(--text-dim);
+      font-size: 0.74rem;
+    }
+
+    .comment-text {
+      color: var(--text-main);
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      margin-bottom: 0 !important;
+    }
+
+    @media (max-width: 680px) {
+      .blog-header {
+        padding: 28px 0 18px;
+      }
+
+      .blog-post-card h2 {
+        font-size: 1.2rem;
+      }
+
+      .comment-form .mc-btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="mc-bg-canvas" aria-hidden="true"></canvas>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <!-- Navbar -->
+  <div class="navbar-wrap">
+    <nav class="navbar" aria-label="Навигация блога">
+      <a href="../" class="logo" aria-label="VOXEZIO — На главную">
+        <canvas id="mc-avatar-canvas" class="logo-avatar" width="32" height="32" aria-hidden="true"></canvas>
+        <img src="../voxezio.png" alt="VOXEZIO" class="mc-logo-img" />
+      </a>
+
+      <button
+        id="menu-toggle"
+        class="menu-toggle"
+        type="button"
+        aria-label="Открыть меню"
+        aria-expanded="false"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <ul id="nav-links" class="nav-links">
+        <li><a href="../">← На главную</a></li>
+        <li><a href="../#releases">Сборки</a></li>
+        <li><a href="../#activity">Активность</a></li>
+        <li><a href="https://voxezio.github.io/quest/" class="nav-quest">Приключение</a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <main class="container">
+    <section class="blog-header">
+      <div class="section-tag">&gt; ДНЕВНИК РАЗРАБОТКИ</div>
+      <h1 class="hero-title">Блог <span class="accent">Voxezio</span></h1>
+      <p id="blog-subtitle" class="hero-subtitle">Загрузка записей...</p>
+    </section>
+
+    <section id="blog-posts" class="blog-posts" aria-label="Записи блога" aria-live="polite"></section>
+    <nav id="blog-pagination" class="blog-pagination" aria-label="Страницы блога"></nav>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> VOXEZIO — БЛОГ</span>
+      <div class="footer-links">
+        <a href="../">Главная</a>
+        <a href="https://voxezio.github.io/quest/">Приключение</a>
+        <a href="https://github.com/voxezio" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

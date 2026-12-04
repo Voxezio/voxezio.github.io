@@ -21,7 +21,7 @@
   <div class="navbar-wrap">
     <nav class="navbar" aria-label="Основная навигация">
       <a href="#top" class="logo" aria-label="VOXEZIO — На главную">
-        <span class="logo-block" aria-hidden="true"></span>
+        <canvas id="mc-avatar-canvas" class="logo-avatar" width="32" height="32" aria-hidden="true"></canvas>
         <img src="voxezio.png" alt="VOXEZIO" class="mc-logo-img" />
       </a>
 
@@ -41,11 +41,11 @@
 
       <ul id="nav-links" class="nav-links">
         <li><a href="#top">Старт</a></li>
-        <li><a href="#projects">Работы</a></li>
+        <li><a href="#projects">Обновление</a></li>
         <li><a href="#releases">Сборки</a></li>
-        <li><a href="#activity">Хроника</a></li>
-        <li><a href="#models">Блоки</a></li>
-        <li><a href="#about">Рюкзак</a></li>
+        <li><a href="#activity">Активность</a></li>
+        <li><a href="#about">Навыки</a></li>
+        <li><a href="blog/">Блог</a></li>
         <li><a href="https://voxezio.github.io/quest/" class="nav-quest">Приключение</a></li>
       </ul>
     </nav>
@@ -57,28 +57,18 @@
       <div class="hero-grid">
         <div>
           <div class="mc-splash-wrap">
-            <span class="mc-badge">voxezio.github.io</span>
             <span id="mc-splash" class="mc-splash">Воксельный мир!</span>
           </div>
           <h1 class="hero-title">
-            Земли <span class="accent">Voxezio</span>
+            Склад <span class="accent">Voxezio</span>
           </h1>
           <p class="hero-subtitle">
-            Программные наработки, пиксельная графика, объёмные блоки и интерактивная история. Вращай кубы и листай ленту — всё оживает прямо в браузере.
+            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation.
           </p>
-          <div class="hero-actions">
-            <a href="https://voxezio.github.io/quest/" class="mc-btn mc-btn-green">
-              <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 2h2v2H4zm0 2h4v2H4zm0 2h6v2H4zm0 2h8v2H4zm0 2h6v2H4zm0 2h4v2H4zm0 2h2v2H4z"/></svg>
-              <span>Начать путь</span>
-            </a>
-            <a href="https://github.com/voxezio" target="_blank" rel="noopener noreferrer" class="mc-btn">
-              <span>Код на GitHub</span>
-            </a>
-          </div>
         </div>
 
-        <!-- Interactive 3D Hero Voxel Rig -->
-        <div id="hero-3d-stage" class="hero-3d-stage" title="Покрути куб курсором или пальцем">
+        <!-- 3D Hero Voxel Rig -->
+        <div id="hero-3d-stage" class="hero-3d-stage">
           <div id="hero-rig" class="voxel-rig">
             <div id="hero-main-cube" class="mc-cube" data-texture="grass">
               <div class="mc-face front"></div>
@@ -106,8 +96,25 @@
               <div class="mc-face top"></div>
               <div class="mc-face bottom"></div>
             </div>
+
+            <div class="mc-cube mini orbit-3" data-texture="emerald">
+              <div class="mc-face front"></div>
+              <div class="mc-face back"></div>
+              <div class="mc-face right"></div>
+              <div class="mc-face left"></div>
+              <div class="mc-face top"></div>
+              <div class="mc-face bottom"></div>
+            </div>
+
+            <div class="mc-cube mini orbit-4" data-texture="gold">
+              <div class="mc-face front"></div>
+              <div class="mc-face back"></div>
+              <div class="mc-face right"></div>
+              <div class="mc-face left"></div>
+              <div class="mc-face top"></div>
+              <div class="mc-face bottom"></div>
+            </div>
           </div>
-          <span class="stage-hint">[ Зажми и покрути куб ]</span>
         </div>
       </div>
     </section>
@@ -115,52 +122,55 @@
     <!-- Projects -->
     <section id="projects" class="section scroll-3d" data-depth="1.15">
       <div class="section-header">
-        <div class="section-tag">&gt; АВТОРСКИЕ РАБОТЫ</div>
-        <h2 class="section-title">Трофеи и миры</h2>
+        <div class="section-tag">&gt; СВЕЖИЙ ВЫПУСК</div>
+        <h2 class="section-title">Актуальное</h2>
       </div>
 
       <div class="bento-grid">
-        <article class="mc-panel tilt-card col-12 quest-panel">
+        <article id="latest-update-card" class="mc-panel tilt-card col-12 quest-panel">
           <div>
             <span class="advancement-badge">
               <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffaa00" d="M7 1h2v4H7zm0 10h2v4H7zM1 7h4v2H1zm10 0h4v2h-4zM3 3h2v2H3zm8 0h2v2h-2zM3 11h2v2H3zm8 0h2v2h-2z"/><path fill="#ffff55" d="M5 5h6v6H5z"/></svg>
-              Прогресс открыт: Тропа героя
+              Свежая версия
             </span>
-            <h3>Сюжетное приключение</h3>
-            <p>
-              Нелинейная текстовая новелла с развилками, локациями, слотами сохранения и поддержкой сценариев на движке Ink. Вынесена в отдельный мир с быстрым переходом.
+            <h3 id="latest-update-title">Опробуйте последнее обновление</h3>
+            <p id="latest-update-desc">
+              Загляните в каталог сборок или оцените недавние улучшения прямо сейчас — свежие исправления, адаптивный интерфейс и новые возможности уже готовы.
             </p>
-            <div class="tags">
-              <span class="mc-tag">Web / InkJS</span>
-              <span class="mc-tag">Сценарии</span>
-              <span class="mc-tag">Автосейв</span>
+            <div id="latest-update-tags" class="tags">
+              <span class="mc-tag">Свежий код</span>
+              <span class="mc-tag">Сборки</span>
+              <span class="mc-tag">Улучшения</span>
             </div>
           </div>
           <div style="flex-shrink: 0;">
-            <a href="https://voxezio.github.io/quest/" class="mc-btn mc-btn-gold">
-              <span>Открыть новеллу →</span>
+            <a id="latest-update-btn" href="#releases" class="mc-btn mc-btn-gold">
+              <span>Открыть сборки →</span>
             </a>
           </div>
         </article>
 
-        <article class="mc-panel tilt-card col-6">
-          <h3>Портал voxezio.github.io</h3>
-          <p>
-            Домашняя площадка с генерацией 16×16 текстур на лету, объёмными блоками, звёздным фоном и каталогом сборок.
-          </p>
-          <a href="https://github.com/voxezio/voxezio.github.io" target="_blank" rel="noopener noreferrer" class="mc-link">
-            Исходный код →
-          </a>
-        </article>
-
-        <article class="mc-panel tilt-card col-6">
-          <h3>Архив разработок</h3>
-          <p>
-            Прочие утилиты, игровые прототипы и открытые инструменты хранятся в общем списке моих репозиториев.
-          </p>
-          <a href="https://github.com/voxezio?tab=repositories" target="_blank" rel="noopener noreferrer" class="mc-link">
-            Перейти к списку →
-          </a>
+        <article class="mc-panel tilt-card col-12 blog-promo-panel">
+          <div>
+            <span class="advancement-badge">
+              <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#55ff55" d="M2 2h12v12H2z"/><path fill="#0b0d10" d="M4 4h8v2H4zm0 3h8v2H4zm0 3h5v2H4z"/></svg>
+              Заметки и статьи
+            </span>
+            <h3>Блог</h3>
+            <p>
+              Дневник разработки, заметки об обновлениях, разборы идей и небольшие истории по проектам.
+            </p>
+            <div class="tags">
+              <span class="mc-tag">Дневник</span>
+              <span class="mc-tag">Обновления</span>
+              <span class="mc-tag">Заметки</span>
+            </div>
+          </div>
+          <div style="flex-shrink: 0;">
+            <a href="blog/" class="mc-btn mc-btn-green">
+              <span>Открыть блог →</span>
+            </a>
+          </div>
         </article>
       </div>
     </section>
@@ -179,53 +189,56 @@
               id="release-search"
               class="mc-input"
               type="search"
-              placeholder="Фильтр по названию, версии или архиву..."
+              placeholder="Поиск по названию, версии или файлу..."
               aria-label="Поиск по выпускам"
             />
           </div>
+          <button id="releases-refresh" class="slot-btn releases-refresh-btn" type="button" title="Синхронизировать сборки" aria-label="Синхронизировать сборки">
+            <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <path fill="currentColor" d="M5 2h6v2H5zM3 4h2v2H3zm8 0h2v2h-2zm0-2h2v2h-2zM2 6h2v4H2zm10 0h2v2h-2zM3 10h2v2H3zm8 0h2v2h-2zM5 12h6v2H5zm-2 0h2v2H3z"/>
+              <path fill="#55ff55" d="M11 2h3v3h-3zM2 11h3v3H2z"/>
+            </svg>
+          </button>
+        </div>
 
-          <div class="releases-sort-wrap">
+        <div class="releases-filters-grid">
+          <label class="select-field">
+            <span class="filter-label">Платформа (ОС):</span>
+            <select id="os-select" class="mc-select" aria-label="Выбор операционной системы">
+              <option value="all">Любая</option>
+              <option value="windows">Windows</option>
+              <option value="linux">Linux</option>
+              <option value="macos">macOS</option>
+              <option value="android">Android</option>
+              <option value="other">Прочее</option>
+            </select>
+          </label>
+
+          <label class="select-field">
+            <span class="filter-label">Архитектура:</span>
+            <select id="arch-select" class="mc-select" aria-label="Выбор архитектуры процессора">
+              <option value="all">Любая</option>
+              <option value="x64">x64</option>
+              <option value="arm64">ARM64</option>
+              <option value="x86">x86</option>
+              <option value="arm">ARM</option>
+              <option value="universal">Универсальная</option>
+            </select>
+          </label>
+
+          <label class="select-field">
+            <span class="filter-label">Сортировка:</span>
             <select id="release-sort" class="mc-select" aria-label="Порядок сортировки">
               <option value="newest">Свежие сверху</option>
               <option value="oldest">Ранние сверху</option>
               <option value="downloads">Больше загрузок</option>
               <option value="name">По алфавиту (А–Я)</option>
             </select>
-            <button id="releases-refresh" class="slot-btn releases-refresh-btn" type="button" title="Синхронизировать сборки">
-              ↻ Синхронизировать
-            </button>
-          </div>
-        </div>
-
-        <div class="releases-filters">
-          <div class="filter-group">
-            <span class="filter-label">Платформа (ОС):</span>
-            <div id="os-filters" class="filter-pills" role="group" aria-label="Выбор операционной системы">
-              <button type="button" class="filter-pill active" data-os="all">Любая</button>
-              <button type="button" class="filter-pill" data-os="windows">Windows</button>
-              <button type="button" class="filter-pill" data-os="linux">Linux</button>
-              <button type="button" class="filter-pill" data-os="macos">macOS</button>
-              <button type="button" class="filter-pill" data-os="android">Android</button>
-              <button type="button" class="filter-pill" data-os="other">Прочее</button>
-            </div>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-label">Разрядность / CPU:</span>
-            <div id="arch-filters" class="filter-pills" role="group" aria-label="Выбор архитектуры процессора">
-              <button type="button" class="filter-pill active" data-arch="all">Любая</button>
-              <button type="button" class="filter-pill" data-arch="x64">x64</button>
-              <button type="button" class="filter-pill" data-arch="arm64">ARM64</button>
-              <button type="button" class="filter-pill" data-arch="x86">x86</button>
-              <button type="button" class="filter-pill" data-arch="arm">ARM</button>
-              <button type="button" class="filter-pill" data-arch="universal">Универсальная</button>
-            </div>
-          </div>
+          </label>
         </div>
 
         <div class="releases-status-bar">
           <span id="releases-summary">Опрашиваем хранилища GitHub...</span>
-          <span id="releases-detected" class="releases-detected"></span>
         </div>
 
         <div id="releases-list" class="releases-list" aria-live="polite">
@@ -249,9 +262,6 @@
               <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffaa00" d="M8 1h4v2H8zM6 3h4v2H6zM4 5h8v2H4zM7 7h5v2H7zM5 9h4v2H5zM4 11h3v2H4zM3 13h2v2H3z"/><path fill="#ffff55" d="M8 2h2v2H8zM6 4h2v2H6zM5 6h5v1H5z"/></svg>
               Свежая правка
             </span>
-            <button id="activity-refresh" class="slot-btn activity-refresh-btn" type="button" title="Синхронизировать журнал">
-              ↻ Синхронизировать
-            </button>
           </div>
 
           <div id="latest-repo-box" class="latest-repo-box">
@@ -270,13 +280,17 @@
             </div>
             <div class="activity-stat-card stat-issues">
               <span class="activity-stat-val" id="stat-issues">—</span>
-              <span class="activity-stat-label">Задачи</span>
+              <span class="activity-stat-label">Issues</span>
+            </div>
+            <div class="activity-stat-card stat-discussions">
+              <span class="activity-stat-val" id="stat-discussions">—</span>
+              <span class="activity-stat-label">Discussions</span>
             </div>
             <div class="activity-stat-card stat-comments">
               <span class="activity-stat-val" id="stat-comments">—</span>
               <span class="activity-stat-label">Заметки</span>
             </div>
-            <div class="activity-stat-card stat-repos">
+            <div class="activity-stat-card stat-repos stat-span-2">
               <span class="activity-stat-val" id="stat-repos">—</span>
               <span class="activity-stat-label">Проекты</span>
             </div>
@@ -287,10 +301,7 @@
         <!-- Decorative Activity Heatmap & Recent Feed -->
         <article class="mc-panel col-12 activity-feed-panel">
           <div class="activity-feed-top">
-            <div>
-              <h3>Календарь правок (365 дней)</h3>
-              <p class="activity-feed-sub">Матрица ежедневной работы по дням недели и свежие записи</p>
-            </div>
+            <h3>Активность</h3>
             <div class="activity-heatmap-wrap">
               <div class="heatmap-weekdays" aria-hidden="true">
                 <span>Пн</span>
@@ -312,81 +323,29 @@
       </div>
     </section>
 
-    <!-- Interactive 3D Models Workbench -->
-    <section id="models" class="section scroll-3d" data-depth="1.2">
-      <div class="section-header">
-        <div class="section-tag">&gt; КУБИЧЕСКИЙ СТЕНД</div>
-        <h2 class="section-title">Просмотр 3D блоков</h2>
-      </div>
-
-      <div class="mc-panel col-12">
-        <div class="workbench-grid">
-          <div id="workbench-viewer" class="model-viewer" title="Нажми на блок ради бонуса к уровню">
-            <div id="workbench-cube" class="mc-cube" data-texture="diamond">
-              <div class="mc-face front"></div>
-              <div class="mc-face back"></div>
-              <div class="mc-face right"></div>
-              <div class="mc-face left"></div>
-              <div class="mc-face top"></div>
-              <div class="mc-face bottom"></div>
-            </div>
-          </div>
-
-          <div>
-            <h3 id="model-name">Самоцветная порода</h3>
-            <p id="model-desc">
-              Сгенерированная 16×16 текстура, собранная в объёмный куб. Покрути блок курсором или переключи образец в слотах ниже.
-            </p>
-            <div class="model-selector" role="group" aria-label="Переключатель блоков">
-              <button type="button" class="slot-btn" data-model="grass">
-                <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#4caf50" d="M1 1h14v5H1z"/><path fill="#2e7d32" d="M2 4h3v2H2zm6 1h4v2H8z"/><path fill="#795548" d="M1 6h14v9H1z"/><path fill="#5d4037" d="M3 8h3v3H3zm6 2h4v3H9z"/></svg>
-                Дёрн
-              </button>
-              <button type="button" class="slot-btn active" data-model="diamond">
-                <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#22d3ee" d="M5 2h6v2H5zM3 4h10v3H3zM4 7h8v3H4zM6 10h4v3H6zM7 13h2v1H7z"/><path fill="#a5f3fc" d="M5 3h3v2H5zM4 5h3v2H4z"/></svg>
-                Самоцветы
-              </button>
-              <button type="button" class="slot-btn" data-model="creeper">
-                <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#41a836" d="M1 1h14v14H1z"/><path fill="#0c120b" d="M3 4h3v3H3zm7 0h3v3h-3zM6 7h4v3H6zM5 9h6v4H5z"/><path fill="#41a836" d="M7 11h2v2H7z"/></svg>
-                Крипер
-              </button>
-              <button type="button" class="slot-btn" data-model="tnt">
-                <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#c43026" d="M1 1h14v14H1z"/><path fill="#f3f4f6" d="M1 5h14v6H1z"/><path fill="#111827" d="M2 6h3v1H2zm1 1h1v3H3zm3-1h1v4H6zm1 1h1v1H7zm1 1h1v1H8zm1-2h1v4H9zm2 0h3v1h-3zm1 1h1v3h-1z"/></svg>
-                Динамит
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- About / Inventory -->
+    <!-- About / Skills -->
     <section id="about" class="section scroll-3d" data-depth="1.1">
       <div class="section-header">
-        <div class="section-tag">&gt; РЮКЗАК</div>
+        <div class="section-tag">&gt; НАВЫКИ</div>
         <h2 class="section-title">Инструменты и умения</h2>
       </div>
 
       <div class="bento-grid">
         <div class="mc-panel tilt-card col-7">
-          <h3>Панель крафта</h3>
-          <p>Языки, библиотеки и среды, с которыми я чаще всего работаю в своих проектах:</p>
-          <div class="inv-slots">
-            <div class="inv-slot">HTML5 / CSS3</div>
-            <div class="inv-slot">JavaScript</div>
-            <div class="inv-slot">Python</div>
-            <div class="inv-slot">Git / Pages</div>
-            <div class="inv-slot">3D / Canvas</div>
-            <div class="inv-slot">GameDev</div>
+          <h3>Навыки</h3>
+          <p>Статистика языков программирования по всем открытым репозиториям:</p>
+          <div id="skills-langs-bar" class="langs-bar" aria-label="Распределение языков программирования"></div>
+          <div id="skills-langs-list" class="langs-list">
+            <span class="inv-empty">Подсчёт языков...</span>
           </div>
         </div>
 
-        <div id="bonus-xp-card" class="mc-panel tilt-card col-5" style="cursor: pointer;" role="button" tabindex="0">
-          <h3>Магический кристалл</h3>
-          <p>
-            Коснись этой плитки, чтобы добавить +25 единиц опыта в шкалу уровня внизу экрана!
-          </p>
-          <span class="mc-tag" style="color: var(--mc-green);">[ Нажми: +25 XP ]</span>
+        <div class="mc-panel tilt-card col-5">
+          <h3>Теги репозиториев</h3>
+          <p>Темы (topics), указанные в открытых проектах на GitHub:</p>
+          <div id="skills-topics" class="tags skills-topics">
+            <span class="inv-empty">Загрузка тегов...</span>
+          </div>
         </div>
       </div>
     </section>
@@ -396,6 +355,7 @@
     <div class="container footer-inner">
       <span>© <span id="year">2026</span> VOXEZIO — КУБИЧЕСКИЙ ПОРТАЛ</span>
       <div class="footer-links">
+        <a href="blog/">Блог</a>
         <a href="https://voxezio.github.io/quest/">Приключение</a>
         <a href="https://github.com/voxezio" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="#top">К началу ↑</a>
@@ -408,7 +368,7 @@
     <div id="xp-level-num" class="xp-level-num">0</div>
     <div class="xp-track">
       <div id="xp-progress" class="xp-progress"></div>
-      <div class="xp-segments"></div>
+      <div id="xp-segments" class="xp-segments"></div>
     </div>
   </div>
 

@@ -1,0 +1,11 @@
+{
+  "exceptions": [
+    {
+      "repo": "quest",
+      "title": "Опробуйте обновление квеста",
+      "url": "https://voxezio.github.io/quest/",
+      "buttonText": "Открыть квест →",
+      "tags": ["quest", "Web / InkJS"]
+    }
+  ]
+}

@@ -95,6 +95,32 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.fillRect(5, 5, 6, 6);
       ctx.fillStyle = '#374151';
       ctx.fillRect(7, 7, 2, 2);
+    }),
+    emerald: makeTexture((ctx) => {
+      fillNoise(ctx, [95, 100, 108], 32, 40);
+      const gems = [
+        [4, 3], [5, 3], [4, 4], [5, 4],
+        [10, 5], [11, 5], [10, 6],
+        [3, 10], [4, 10], [3, 11],
+        [9, 11], [10, 11], [10, 12]
+      ];
+      gems.forEach(([x, y], i) => {
+        ctx.fillStyle = i % 2 === 0 ? '#55ff55' : '#16a34a';
+        ctx.fillRect(x, y, 1, 1);
+      });
+    }),
+    gold: makeTexture((ctx) => {
+      fillNoise(ctx, [95, 100, 108], 32, 50);
+      const nuggets = [
+        [3, 4], [4, 4], [4, 5],
+        [9, 3], [10, 3], [11, 4],
+        [6, 8], [7, 8], [7, 9],
+        [11, 11], [12, 11], [3, 12]
+      ];
+      nuggets.forEach(([x, y], i) => {
+        ctx.fillStyle = i % 2 === 0 ? '#ffdd55' : '#ffaa00';
+        ctx.fillRect(x, y, 1, 1);
+      });
     })
   };
 
@@ -136,6 +162,10 @@ document.addEventListener('DOMContentLoaded', () => {
       setBg(faces.left, textures.tntSide);
       setBg(faces.top, textures.tntTop);
       setBg(faces.bottom, textures.tntTop);
+    } else if (type === 'emerald') {
+      Object.values(faces).forEach((el) => setBg(el, textures.emerald));
+    } else if (type === 'gold') {
+      Object.values(faces).forEach((el) => setBg(el, textures.gold));
     }
   };
 
@@ -285,159 +315,84 @@ document.addEventListener('DOMContentLoaded', () => {
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
   };
 
-  const updateXpHud = () => {
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const scrollRatio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-    const totalXp = Math.floor(scrollRatio * 100) + bonusXp;
-    const level = Math.floor(totalXp / 100);
-    const remainder = totalXp % 100;
+  const scrollSections = Array.from(document.querySelectorAll('.scroll-3d'));
+  const xpSegmentsEl = document.getElementById('xp-segments');
+  let sectionRanges = [];
 
-    if (xpLevelEl) xpLevelEl.textContent = String(level);
-    if (xpProgressEl) xpProgressEl.style.width = `${remainder}%`;
+  const updateScrollSegments = () => {
+    if (!scrollSections.length) return;
+    const heights = scrollSections.map((sec) => Math.max(1, sec.offsetHeight));
+    const totalHeight = heights.reduce((sum, h) => sum + h, 0) || 1;
+
+    sectionRanges = [];
+    let acc = 0;
+    heights.forEach((h) => {
+      const startPct = (acc / totalHeight) * 100;
+      acc += h;
+      const endPct = (acc / totalHeight) * 100;
+      sectionRanges.push({ startPct, endPct });
+    });
+
+    if (xpSegmentsEl) {
+      xpSegmentsEl.innerHTML = '';
+      for (let i = 0; i < sectionRanges.length - 1; i++) {
+        const tick = document.createElement('span');
+        tick.className = 'xp-segment-tick';
+        tick.style.left = `${sectionRanges[i].endPct.toFixed(2)}%`;
+        xpSegmentsEl.appendChild(tick);
+      }
+    }
   };
 
-  const addBonusXp = (amount, message) => {
-    bonusXp += amount;
-    updateXpHud();
-    if (message) showToast(message);
+  const updateScrollHud = () => {
+    const totalParts = Math.max(1, scrollSections.length);
+    if (!sectionRanges.length) updateScrollSegments();
+
+    const scrollY = window.scrollY;
+    const vh = window.innerHeight;
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
+
+    let currentPart = 1;
+    let progressPct = 0;
+
+    if (scrollY >= maxScroll - 24) {
+      currentPart = totalParts;
+      progressPct = 100;
+    } else {
+      const probeY = scrollY + vh * 0.42;
+      scrollSections.forEach((sec, idx) => {
+        if (sec.offsetTop <= probeY) {
+          currentPart = idx + 1;
+        }
+      });
+
+      const activeIdx = currentPart - 1;
+      const activeSec = scrollSections[activeIdx];
+      const range = sectionRanges[activeIdx] || { startPct: 0, endPct: 100 };
+      const secTop = activeSec ? activeSec.offsetTop : 0;
+      const secHeight = Math.max(1, activeSec ? activeSec.offsetHeight : 1);
+      const localProgress = Math.max(0, Math.min(1, (probeY - secTop) / secHeight));
+      progressPct = range.startPct + (range.endPct - range.startPct) * localProgress;
+    }
+
+    if (xpLevelEl) xpLevelEl.textContent = `${currentPart} / ${totalParts}`;
+    if (xpProgressEl) xpProgressEl.style.width = `${Math.max(0, Math.min(100, progressPct)).toFixed(2)}%`;
   };
+
+  updateScrollSegments();
 
   /* =========================================================
-   * 5. Interactive 3D Hero Rig & Workbench Cube
+   * 5. 3D Hero Rig (Calm Isometric Levitation)
    * ========================================================= */
-  const heroStage = document.getElementById('hero-3d-stage');
   const heroRig = document.getElementById('hero-rig');
-  let rigRotX = -18;
-  let rigRotY = 35;
+  const rigRotX = -20;
+  const rigRotY = 36;
   let heroMouseX = 0;
   let heroMouseY = 0;
-  let isDraggingHero = false;
-  let dragStartX = 0;
-  let dragStartY = 0;
+  let idleTime = 0;
 
-  if (heroStage && heroRig) {
-    if (prefersReducedMotion) {
-      heroRig.style.transform = `rotateX(${rigRotX}deg) rotateY(${rigRotY}deg)`;
-    }
-
-    heroStage.addEventListener('pointerdown', (e) => {
-      isDraggingHero = true;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-    });
-
-    window.addEventListener('pointermove', (e) => {
-      if (!isDraggingHero) return;
-      const dx = e.clientX - dragStartX;
-      const dy = e.clientY - dragStartY;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-      rigRotY += dx * 0.55;
-      rigRotX = Math.max(-65, Math.min(65, rigRotX - dy * 0.55));
-    });
-
-    const stopHeroDrag = () => {
-      isDraggingHero = false;
-    };
-    window.addEventListener('pointerup', stopHeroDrag);
-    window.addEventListener('pointercancel', stopHeroDrag);
-  }
-
-  // Workbench 3D Model Switcher + Drag Control
-  const workbenchCube = document.getElementById('workbench-cube');
-  const workbenchViewer = document.getElementById('workbench-viewer');
-  const modelNameEl = document.getElementById('model-name');
-  const modelDescEl = document.getElementById('model-desc');
-  let wbRotX = -16;
-  let wbRotY = 30;
-  let wbMouseX = 0;
-  let wbMouseY = 0;
-  let isDraggingWb = false;
-  let wbHasDragged = false;
-  let wbStartX = 0;
-  let wbStartY = 0;
-
-  if (workbenchCube && prefersReducedMotion) {
-    workbenchCube.style.transform = `rotateX(${wbRotX}deg) rotateY(${wbRotY}deg)`;
-  }
-
-  if (workbenchViewer && workbenchCube) {
-    workbenchViewer.addEventListener('pointerdown', (e) => {
-      isDraggingWb = true;
-      wbHasDragged = false;
-      wbStartX = e.clientX;
-      wbStartY = e.clientY;
-    });
-
-    window.addEventListener('pointermove', (e) => {
-      if (!isDraggingWb) return;
-      const dx = e.clientX - wbStartX;
-      const dy = e.clientY - wbStartY;
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-        wbHasDragged = true;
-      }
-      wbStartX = e.clientX;
-      wbStartY = e.clientY;
-      wbRotY += dx * 0.6;
-      wbRotX = Math.max(-65, Math.min(65, wbRotX - dy * 0.6));
-    });
-
-    const stopWbDrag = () => {
-      isDraggingWb = false;
-    };
-    window.addEventListener('pointerup', stopWbDrag);
-    window.addEventListener('pointercancel', stopWbDrag);
-
-    workbenchViewer.addEventListener('click', () => {
-      if (!wbHasDragged) {
-        addBonusXp(15, '+15 XP за изучение блока!');
-      }
-    });
-  }
-
-  const modelMeta = {
-    grass: {
-      name: 'Дёрн',
-      desc: 'Знаковый куб с зелёной поверхностью и слоем земли снизу. Нарисован на Canvas 16×16.'
-    },
-    diamond: {
-      name: 'Самоцветная порода',
-      desc: 'Глубокий каменный блок с яркими бирюзовыми жилами. Поверни его или нажми ради опыта!'
-    },
-    creeper: {
-      name: 'Крипер',
-      desc: 'Шшш... Держи дистанцию! Объёмная пиксельная голова с узнаваемым лицом.'
-    },
-    tnt: {
-      name: 'Динамит',
-      desc: 'Пиротехнический куб с красной обшивкой и надписью. Надёжен и абсолютно безопасен.'
-    }
-  };
-
-  document.querySelectorAll('.slot-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.slot-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      const model = btn.dataset.model;
-      applyCubeTexture(workbenchCube, model);
-      if (modelMeta[model]) {
-        if (modelNameEl) modelNameEl.textContent = modelMeta[model].name;
-        if (modelDescEl) modelDescEl.textContent = modelMeta[model].desc;
-      }
-      addBonusXp(10, `Выбран блок: ${modelMeta[model]?.name || model}`);
-    });
-  });
-
-  const bonusCard = document.getElementById('bonus-xp-card');
-  if (bonusCard) {
-    const triggerXp = () => addBonusXp(25, '+25 XP зачислено!');
-    bonusCard.addEventListener('click', triggerXp);
-    bonusCard.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        triggerXp();
-      }
-    });
+  if (heroRig && prefersReducedMotion) {
+    heroRig.style.transform = `rotateX(${rigRotX}deg) rotateY(${rigRotY}deg)`;
   }
 
   /* =========================================================
@@ -471,8 +426,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  const scrollSections = Array.from(document.querySelectorAll('.scroll-3d'));
-
   let lastScrollY = window.scrollY;
   let scrollVelocity = 0;
 
@@ -486,29 +439,18 @@ document.addEventListener('DOMContentLoaded', () => {
     lastScrollY = scrollY;
     scrollVelocity = Math.min(28, scrollVelocity * 0.88 + deltaScroll * 0.25);
 
-    // Update Hero 3D Rig (auto-rotate + scroll zoom + mouse parallax frozen while dragging)
+    // Update Hero 3D Rig (calm isometric levitation + breathing sway)
     if (heroRig && !prefersReducedMotion) {
-      if (!isDraggingHero) {
-        rigRotY += 0.32;
-        heroMouseX += (((smoothMouseX - 0.5) * 28) - heroMouseX) * 0.1;
-        heroMouseY += (((smoothMouseY - 0.5) * -20) - heroMouseY) * 0.1;
-      }
-      const heroZoom = 1 + Math.min(0.14, (scrollY / Math.max(1, vh)) * 0.18);
-      const tiltX = rigRotX + heroMouseY - scrollY * 0.025;
-      const tiltY = rigRotY + heroMouseX;
-      heroRig.style.transform = `scale(${heroZoom.toFixed(3)}) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
-    }
-
-    // Update Workbench Cube (frozen while holding/dragging)
-    if (workbenchCube && !prefersReducedMotion) {
-      if (!isDraggingWb) {
-        wbRotY += 0.4;
-        wbMouseX += (((smoothMouseX - 0.5) * 40) - wbMouseX) * 0.1;
-        wbMouseY += (((smoothMouseY - 0.5) * -24) - wbMouseY) * 0.1;
-      }
-      const wbX = wbRotX + wbMouseY;
-      const wbY = wbRotY + wbMouseX;
-      workbenchCube.style.transform = `rotateX(${wbX.toFixed(2)}deg) rotateY(${wbY.toFixed(2)}deg)`;
+      idleTime += 0.025;
+      const floatY = Math.sin(idleTime * 1.5) * 7;
+      const swayY = Math.sin(idleTime * 0.85) * 7;
+      const swayX = Math.cos(idleTime * 1.05) * 3.5;
+      heroMouseX += (((smoothMouseX - 0.5) * 20) - heroMouseX) * 0.1;
+      heroMouseY += (((smoothMouseY - 0.5) * -14) - heroMouseY) * 0.1;
+      const heroZoom = 1 + Math.min(0.1, (scrollY / Math.max(1, vh)) * 0.12);
+      const tiltX = rigRotX + swayX + heroMouseY;
+      const tiltY = rigRotY + swayY + heroMouseX;
+      heroRig.style.transform = `translateY(${floatY.toFixed(1)}px) scale(${heroZoom.toFixed(3)}) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
     }
 
     // Smooth lerped 3D Tilt Cards
@@ -557,8 +499,12 @@ document.addEventListener('DOMContentLoaded', () => {
     requestAnimationFrame(animate);
   };
 
-  window.addEventListener('scroll', updateXpHud, { passive: true });
-  updateXpHud();
+  window.addEventListener('scroll', updateScrollHud, { passive: true });
+  window.addEventListener('resize', () => {
+    updateScrollSegments();
+    updateScrollHud();
+  }, { passive: true });
+  updateScrollHud();
 
   /* =========================================================
    * 7. Subtle Scroll Reveal (Fade In / Out on Viewport Enter/Leave)
@@ -617,8 +563,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const searchInputEl = document.getElementById('release-search');
   const sortSelectEl = document.getElementById('release-sort');
   const refreshBtnEl = document.getElementById('releases-refresh');
-  const osFiltersEl = document.getElementById('os-filters');
-  const archFiltersEl = document.getElementById('arch-filters');
+  const osSelectEl = document.getElementById('os-select');
+  const archSelectEl = document.getElementById('arch-select');
 
   let allReleases = [];
   let selectedOs = 'all';
@@ -667,22 +613,158 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
   };
 
+  const detectUserOsAndArch = () => {
+    const ua = `${navigator.userAgent} ${navigator.platform || ''}`.toLowerCase();
+    let os = 'other';
+    let osLabel = 'Другая ОС';
+    if (/android/.test(ua)) {
+      os = 'android';
+      osLabel = 'Android';
+    } else if (/win/.test(ua)) {
+      os = 'windows';
+      osLabel = 'Windows';
+    } else if (/mac|iphone|ipad/.test(ua)) {
+      os = 'macos';
+      osLabel = 'macOS';
+    } else if (/linux/.test(ua)) {
+      os = 'linux';
+      osLabel = 'Linux';
+    }
+
+    let arch = 'all';
+    let archLabel = '';
+    if (/arm64|aarch64/.test(ua)) {
+      arch = 'arm64';
+      archLabel = 'ARM64';
+    } else if (/x86_64|win64|wow64|amd64|x64/.test(ua)) {
+      arch = 'x64';
+      archLabel = 'x64';
+    } else if (/i386|i686|x86/.test(ua)) {
+      arch = 'x86';
+      archLabel = 'x86';
+    }
+
+    return { os, arch, osLabel, archLabel };
+  };
+
   const showDetectedPlatform = () => {
     if (!releasesDetectedEl) return;
-    const ua = `${navigator.userAgent} ${navigator.platform || ''}`.toLowerCase();
-    let os = 'Другая ОС';
-    if (/android/.test(ua)) os = 'Android';
-    else if (/win/.test(ua)) os = 'Windows';
-    else if (/mac|iphone|ipad/.test(ua)) os = 'macOS';
-    else if (/linux/.test(ua)) os = 'Linux';
-
-    let arch = '';
-    if (/arm64|aarch64/.test(ua)) arch = 'ARM64';
-    else if (/x86_64|win64|wow64|amd64|x64/.test(ua)) arch = 'x64';
-    else if (/i386|i686|x86/.test(ua)) arch = 'x86';
-
-    releasesDetectedEl.textContent = arch ? `Твоё устройство: ${os} • ${arch}` : `Твоё устройство: ${os}`;
+    const { osLabel, archLabel } = detectUserOsAndArch();
+    releasesDetectedEl.textContent = archLabel ? `Твоё устройство: ${osLabel} • ${archLabel}` : `Твоё устройство: ${osLabel}`;
   };
+
+  let latestRepoSummaries = [];
+  let exceptionsMap = null;
+  let exceptionsPromise = null;
+
+  const loadReleaseExceptions = () => {
+    if (!exceptionsPromise) {
+      exceptionsPromise = fetch('release-exceptions.json')
+        .then((res) => (res.ok ? res.json() : { exceptions: [] }))
+        .then((json) => {
+          const map = new Map();
+          const list = Array.isArray(json?.exceptions) ? json.exceptions : [];
+          list.forEach((item) => {
+            if (item && item.repo) {
+              map.set(String(item.repo).toLowerCase(), item);
+            }
+          });
+          exceptionsMap = map;
+          return map;
+        })
+        .catch(() => {
+          exceptionsMap = new Map();
+          return exceptionsMap;
+        });
+    }
+    return exceptionsPromise;
+  };
+
+  const updateLatestUpdatePromo = async () => {
+    const titleEl = document.getElementById('latest-update-title');
+    const descEl = document.getElementById('latest-update-desc');
+    const tagsEl = document.getElementById('latest-update-tags');
+    const btnEl = document.getElementById('latest-update-btn');
+    if (!titleEl || !descEl || !tagsEl || !btnEl) return;
+
+    const exMap = exceptionsMap || (await loadReleaseExceptions());
+    const { os, arch, osLabel, archLabel } = detectUserOsAndArch();
+    const sysText = archLabel ? `${osLabel} • ${archLabel}` : osLabel;
+
+    // 1. Latest GitHub Release across all repos that actually have Releases
+    const sortedReleases = [...allReleases].sort((a, b) => b.publishedAtMs - a.publishedAtMs);
+    const newestRel = sortedReleases[0] || null;
+
+    // 2. Latest updated exception repo from release-exceptions.json (e.g. quest)
+    const exceptionCandidates = latestRepoSummaries
+      .map((summary) => {
+        const cfg = exMap.get(String(summary.name || '').toLowerCase());
+        if (!cfg) return null;
+        const updatedAtMs = summary.updatedAt ? Date.parse(summary.updatedAt) : 0;
+        return { summary, cfg, updatedAtMs };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+
+    const newestEx = exceptionCandidates[0] || null;
+    if (!newestRel && !newestEx) return;
+
+    tagsEl.innerHTML = '';
+    const addTag = (txt) => {
+      const span = document.createElement('span');
+      span.className = 'mc-tag';
+      span.textContent = txt;
+      tagsEl.appendChild(span);
+    };
+
+    const useRelease = newestRel && (!newestEx || newestRel.publishedAtMs >= newestEx.updatedAtMs);
+
+    if (useRelease) {
+      const exact = newestRel.assets.find((a) => a.os === os && (arch === 'all' || a.arch === arch));
+      const osMatch = newestRel.assets.find((a) => a.os === os);
+      const fallback = newestRel.assets.find((a) => a.arch === 'universal') || newestRel.assets[0];
+      const best = exact || osMatch || fallback;
+
+      titleEl.textContent = `Опробуйте обновление ${newestRel.repoName}`;
+      addTag(newestRel.repoName);
+      addTag(newestRel.tagName);
+      addTag(sysText);
+      descEl.textContent = best
+        ? `Подобран релиз ${newestRel.tagName} (${best.name}) под вашу систему (${sysText}).`
+        : `Вышел релиз ${newestRel.tagName} для ${newestRel.repoName}.`;
+      btnEl.href = best ? best.url : newestRel.htmlUrl;
+      btnEl.target = '_blank';
+      btnEl.rel = 'noopener noreferrer';
+      btnEl.dataset.autoFilter = 'false';
+      btnEl.querySelector('span').textContent = best ? `Скачать (${sysText}) →` : 'Открыть релиз →';
+    } else if (newestEx) {
+      const { summary, cfg, updatedAtMs } = newestEx;
+      titleEl.textContent = cfg.title || `Опробуйте обновление ${summary.name}`;
+      descEl.textContent = summary.commitMessage
+        ? `Свежая правка в ${summary.name}: «${summary.commitMessage}».`
+        : `Вышло свежее обновление проекта ${summary.name}.`;
+      (Array.isArray(cfg.tags) && cfg.tags.length ? cfg.tags : [summary.name]).forEach(addTag);
+      if (updatedAtMs) addTag(new Date(updatedAtMs).toLocaleDateString('ru-RU'));
+      btnEl.href = cfg.url || summary.htmlUrl;
+      btnEl.removeAttribute('target');
+      btnEl.removeAttribute('rel');
+      btnEl.dataset.autoFilter = 'false';
+      btnEl.querySelector('span').textContent = cfg.buttonText || 'Открыть →';
+    }
+  };
+
+  document.getElementById('latest-update-btn')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
+    if (btn.dataset.autoFilter !== 'true') return;
+    const { os, arch } = detectUserOsAndArch();
+    selectedOs = os;
+    selectedArch = arch;
+    searchQuery = btn.dataset.targetRepo || '';
+    if (osSelectEl) osSelectEl.value = selectedOs;
+    if (archSelectEl) archSelectEl.value = selectedArch;
+    if (searchInputEl) searchInputEl.value = searchQuery;
+    renderReleases();
+  });
 
   const renderEmptyState = (text, includeRepoLink = false) => {
     if (!releasesListEl) return;
@@ -866,6 +948,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     releasesListEl.appendChild(fragment);
+    updateScrollSegments();
+    updateScrollHud();
   };
 
   const scheduleDailyRefresh = (lastTs) => {
@@ -960,12 +1044,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       renderReleases();
+      updateLatestUpdatePromo();
       scheduleDailyRefresh(now);
     } catch (err) {
       console.error(err);
       if (staleCache) {
         allReleases = staleCache.data;
         renderReleases();
+        updateLatestUpdatePromo();
         scheduleDailyRefresh(Date.now());
         return;
       }
@@ -975,24 +1061,20 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   if (releasesListEl) {
-    showDetectedPlatform();
+    const detected = detectUserOsAndArch();
+    selectedOs = detected.os !== 'other' ? detected.os : 'all';
+    selectedArch = detected.arch || 'all';
+    if (osSelectEl) osSelectEl.value = selectedOs;
+    if (archSelectEl) archSelectEl.value = selectedArch;
 
-    osFiltersEl?.querySelectorAll('.filter-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        osFiltersEl.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        selectedOs = btn.dataset.os || 'all';
-        renderReleases();
-      });
+    osSelectEl?.addEventListener('change', (e) => {
+      selectedOs = e.target.value || 'all';
+      renderReleases();
     });
 
-    archFiltersEl?.querySelectorAll('.filter-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        archFiltersEl.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        selectedArch = btn.dataset.arch || 'all';
-        renderReleases();
-      });
+    archSelectEl?.addEventListener('change', (e) => {
+      selectedArch = e.target.value || 'all';
+      renderReleases();
     });
 
     searchInputEl?.addEventListener('input', (e) => {
@@ -1036,13 +1118,14 @@ document.addEventListener('DOMContentLoaded', () => {
     return sharedReposPromise;
   };
 
-  const ACTIVITY_CACHE_KEY = 'voxezio_activity_cache_v3';
+  const ACTIVITY_CACHE_KEY = 'voxezio_activity_cache_v5';
   const latestRepoBoxEl = document.getElementById('latest-repo-box');
   const activityFeedEl = document.getElementById('activity-feed-list');
   const activityHeatmapEl = document.getElementById('activity-heatmap');
   const activityRefreshBtn = document.getElementById('activity-refresh');
   const statCommitsEl = document.getElementById('stat-commits');
   const statIssuesEl = document.getElementById('stat-issues');
+  const statDiscussionsEl = document.getElementById('stat-discussions');
   const statCommentsEl = document.getElementById('stat-comments');
   const statReposEl = document.getElementById('stat-repos');
   let activityRefreshTimer = null;
@@ -1059,10 +1142,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
-  const renderHeatmapGrid = (counts = []) => {
+  let lastHeatmapCounts = [];
+  const getHeatmapDaysCount = () => {
+    if (window.innerWidth <= 680) return 112;  // 16 weeks on mobile (0.75x cell size at 100% width)
+    if (window.innerWidth <= 900) return 245;  // 35 weeks on tablet
+    return 365;                                // full year on desktop
+  };
+
+  const renderHeatmapGrid = (counts = lastHeatmapCounts) => {
+    lastHeatmapCounts = counts;
     if (!activityHeatmapEl) return;
     activityHeatmapEl.innerHTML = '';
-    const maxCount = Math.max(1, ...counts.map((d) => d.count));
+    const daysCount = getHeatmapDaysCount();
+    const visibleCounts = counts.slice(-daysCount);
+    const maxCount = Math.max(1, ...visibleCounts.map((d) => d.count));
     const countMap = new Map(counts.map((d) => [d.key, d]));
 
     const toLocalKey = (dt) => {
@@ -1075,7 +1168,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const startDate = new Date(today);
-    startDate.setDate(today.getDate() - 364);
+    startDate.setDate(today.getDate() - (daysCount - 1));
 
     // Align grid to Monday..Sunday weeks; out-of-range/future days render as empty spacers (no squares/icons)
     const gridStart = new Date(startDate);
@@ -1084,7 +1177,9 @@ document.addEventListener('DOMContentLoaded', () => {
     gridEnd.setDate(today.getDate() + (6 - ((today.getDay() + 6) % 7)));
 
     const frag = document.createDocumentFragment();
+    let totalCells = 0;
     for (let d = new Date(gridStart); d <= gridEnd; d.setDate(d.getDate() + 1)) {
+      totalCells += 1;
       if (d < startDate || d > today) {
         const spacer = document.createElement('div');
         spacer.className = 'heat-cell-spacer';
@@ -1108,15 +1203,29 @@ document.addEventListener('DOMContentLoaded', () => {
       cell.title = `${entry.label}: ${entry.count} активн.`;
       frag.appendChild(cell);
     }
+    activityHeatmapEl.style.setProperty('--cols', String(Math.max(1, Math.ceil(totalCells / 7))));
     activityHeatmapEl.appendChild(frag);
-    activityHeatmapEl.scrollLeft = activityHeatmapEl.scrollWidth;
   };
 
   const renderActivityPanel = (data) => {
     if (statCommitsEl) statCommitsEl.textContent = String(data.totalCommits);
-    if (statIssuesEl) statIssuesEl.textContent = String(data.totalIssues);
+    if (statIssuesEl) {
+      const val = data.totalIssues;
+      statIssuesEl.textContent = typeof val === 'number' && val > 0 ? `+${val}` : String(val);
+      const card = statIssuesEl.closest('.stat-issues');
+      if (card) {
+        card.classList.toggle('is-negative', typeof val === 'number' && val < 0);
+        card.classList.toggle('is-positive', typeof val === 'number' && val > 0);
+      }
+    }
+    if (statDiscussionsEl) statDiscussionsEl.textContent = String(data.totalDiscussions ?? '—');
     if (statCommentsEl) statCommentsEl.textContent = String(data.totalComments);
     if (statReposEl) statReposEl.textContent = String(data.totalRepos);
+
+    if (Array.isArray(data.repoSummaries)) {
+      latestRepoSummaries = data.repoSummaries;
+      updateLatestUpdatePromo();
+    }
 
     if (latestRepoBoxEl) {
       latestRepoBoxEl.innerHTML = '';
@@ -1180,7 +1289,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const frag = document.createDocumentFragment();
-      data.feed.forEach((item) => {
+      data.feed.slice(0, 5).forEach((item) => {
         const row = document.createElement('div');
         row.className = 'activity-item';
 
@@ -1211,6 +1320,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       activityFeedEl.appendChild(frag);
     }
+    updateScrollSegments();
+    updateScrollHud();
   };
 
   const scheduleActivityRefresh = (lastTs) => {
@@ -1262,9 +1373,22 @@ document.addEventListener('DOMContentLoaded', () => {
         return collected;
       };
 
-      const targetRepos = repos.slice(0, 15);
+      const ownedRepos = repos.filter(
+        (r) => !r.fork && (r.owner?.login || '').toLowerCase() === GITHUB_USER.toLowerCase()
+      );
+      const targetRepos = ownedRepos.slice(0, 15);
       let hitRateLimit = false;
-      const repoDetails = await Promise.all(
+
+      const discussionsPromise = fetch(
+        `https://api.github.com/search/issues?q=${encodeURIComponent(`user:${GITHUB_USER} type:discussion -repo:${GITHUB_USER}/voxezio.github.io`)}`
+      )
+        .then((res) => (res.ok ? res.json() : { total_count: 0 }))
+        .then((json) => Number(json?.total_count || 0))
+        .catch(() => 0);
+
+      const [totalDiscussions, repoDetails] = await Promise.all([
+        discussionsPromise,
+        Promise.all(
         targetRepos.map(async (repo) => {
           const base = `https://api.github.com/repos/${GITHUB_USER}/${encodeURIComponent(repo.name)}`;
           const [commits, issuesRes, commentsRes] = await Promise.all([
@@ -1291,7 +1415,7 @@ document.addEventListener('DOMContentLoaded', () => {
             issueCommentsCount
           };
         })
-      );
+      )]);
 
       let totalCommits = 0;
       let totalIssues = 0;
@@ -1321,7 +1445,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       repoDetails.forEach((detail) => {
         totalCommits += detail.commits.length;
-        totalIssues += detail.issues.length;
+        const openIssues = detail.issues.filter((it) => it.state === 'open').length;
+        const closedIssues = detail.issues.filter((it) => it.state === 'closed').length;
+        totalIssues += (-openIssues) + closedIssues;
         totalComments += detail.issueCommentsCount + detail.commitCommentsCount;
 
         detail.commits.forEach((c) => {
@@ -1370,14 +1496,26 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         : null;
 
+      const repoSummaries = repoDetails.map((d) => {
+        const c0 = d.commits[0];
+        return {
+          name: d.repo.name,
+          htmlUrl: d.repo.html_url,
+          updatedAt: c0?.commit?.author?.date || d.repo.pushed_at,
+          commitMessage: c0 ? c0.commit.message.split('\n')[0] : d.repo.description
+        };
+      });
+
       const payload = {
         totalCommits,
         totalIssues,
+        totalDiscussions,
         totalComments,
-        totalRepos: repos.length,
+        totalRepos: ownedRepos.length,
         latestRepo,
+        repoSummaries,
         heatmap: Object.values(dayBuckets),
-        feed: feedItems.slice(0, 20)
+        feed: feedItems.slice(0, 5)
       };
 
       if (hitRateLimit && totalCommits === 0) {
@@ -1439,6 +1577,259 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     fetchActivityData(false);
   }
+
+  /* =========================================================
+   * 10. Minecraft Player Head Avatar (2-Layer Skin Parser)
+   * ========================================================= */
+  const initMinecraftHeadAvatar = () => {
+    const avatarCanvas = document.getElementById('mc-avatar-canvas');
+    if (!avatarCanvas) return;
+    const actx = avatarCanvas.getContext('2d');
+    if (!actx) return;
+
+    const AVATAR_CACHE_KEY = 'voxezio_mc_head_v1';
+    const MC_USER = 'Voxezio';
+
+    const drawCachedOrImg = (src) =>
+      new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+
+    // Draw cached 2-layer head immediately if fresh
+    try {
+      const cachedRaw = localStorage.getItem(AVATAR_CACHE_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (parsed?.url && Date.now() - parsed.ts < 24 * 60 * 60 * 1000) {
+          drawCachedOrImg(parsed.url)
+            .then((img) => {
+              actx.imageSmoothingEnabled = false;
+              actx.clearRect(0, 0, 32, 32);
+              actx.drawImage(img, 0, 0, 32, 32);
+            })
+            .catch(() => {});
+          return;
+        }
+      }
+    } catch (_) {
+      // Ignore cache errors
+    }
+
+    const skinSources = [
+      `https://mc-heads.net/skin/${MC_USER}`,
+      `https://minotar.net/skin/${MC_USER}`,
+      `https://mineskin.eu/skin/${MC_USER}`
+    ];
+
+    (async () => {
+      for (const src of skinSources) {
+        try {
+          const skin = await drawCachedOrImg(src);
+          actx.imageSmoothingEnabled = false;
+          actx.clearRect(0, 0, 32, 32);
+          // Layer 1: Base head (8x8 at 8,8)
+          actx.drawImage(skin, 8, 8, 8, 8, 2, 2, 28, 28);
+          // Layer 2: Outer hat/overlay (8x8 at 40,8)
+          if (skin.width >= 64) {
+            actx.drawImage(skin, 40, 8, 8, 8, 0, 0, 32, 32);
+          }
+          try {
+            localStorage.setItem(AVATAR_CACHE_KEY, JSON.stringify({ ts: Date.now(), url: avatarCanvas.toDataURL('image/png') }));
+          } catch (_) {
+            // Ignore storage quota errors
+          }
+          return;
+        } catch (_) {
+          // Try next skin source
+        }
+      }
+    })();
+  };
+
+  initMinecraftHeadAvatar();
+
+  /* =========================================================
+   * 11. Skills: Programming Languages Stats & Repo Topics
+   * ========================================================= */
+  const SKILLS_CACHE_KEY = 'voxezio_skills_cache_v1';
+  const langsBarEl = document.getElementById('skills-langs-bar');
+  const langsListEl = document.getElementById('skills-langs-list');
+  const topicsEl = document.getElementById('skills-topics');
+
+  const LANG_COLORS = {
+    JavaScript: '#f1e05a',
+    TypeScript: '#3178c6',
+    HTML: '#e34c26',
+    CSS: '#563d7c',
+    Python: '#3572A5',
+    Ink: '#c084fc',
+    Java: '#b07219',
+    'C#': '#178600',
+    'C++': '#f34b7d',
+    C: '#555555',
+    Go: '#00ADD8',
+    Rust: '#dea584',
+    Shell: '#89e051'
+  };
+
+  const getLangColor = (lang, idx) => {
+    if (LANG_COLORS[lang]) return LANG_COLORS[lang];
+    const palette = ['#55ff55', '#55ffff', '#ffaa00', '#c084fc', '#ff5555', '#60a5fa'];
+    return palette[idx % palette.length];
+  };
+
+  const renderSkillsPanel = (data) => {
+    if (langsBarEl && langsListEl) {
+      langsBarEl.innerHTML = '';
+      langsListEl.innerHTML = '';
+      const langs = data.languages || [];
+
+      if (!langs.length) {
+        const empty = document.createElement('span');
+        empty.className = 'inv-empty';
+        empty.textContent = 'Нет данных по языкам.';
+        langsListEl.appendChild(empty);
+      } else {
+        const totalBytes = langs.reduce((sum, l) => sum + l.bytes, 0) || 1;
+        langs.forEach((item, idx) => {
+          const pct = (item.bytes / totalBytes) * 100;
+          const color = getLangColor(item.name, idx);
+
+          const seg = document.createElement('div');
+          seg.className = 'lang-bar-seg';
+          seg.style.width = `${pct.toFixed(2)}%`;
+          seg.style.backgroundColor = color;
+          seg.title = `${item.name}: ${pct.toFixed(1)}%`;
+          langsBarEl.appendChild(seg);
+
+          const label = document.createElement('div');
+          label.className = 'lang-item';
+
+          const dot = document.createElement('span');
+          dot.className = 'lang-dot';
+          dot.style.backgroundColor = color;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = item.name;
+
+          const pctSpan = document.createElement('span');
+          pctSpan.className = 'lang-pct';
+          pctSpan.textContent = `${pct.toFixed(1)}%`;
+
+          label.append(dot, nameSpan, pctSpan);
+          langsListEl.appendChild(label);
+        });
+      }
+    }
+
+    if (topicsEl) {
+      topicsEl.innerHTML = '';
+      const topics = data.topics || [];
+      if (!topics.length) {
+        const empty = document.createElement('span');
+        empty.className = 'inv-empty';
+        empty.textContent = 'Теги (topics) в открытых репозиториях пока не заданы.';
+        topicsEl.appendChild(empty);
+      } else {
+        topics.forEach((t) => {
+          const link = document.createElement('a');
+          link.className = 'mc-tag';
+          link.href = `https://github.com/search?q=${encodeURIComponent(`user:${GITHUB_USER} topic:${t.name}`)}`;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = t.count > 1 ? `#${t.name} (${t.count})` : `#${t.name}`;
+          topicsEl.appendChild(link);
+        });
+      }
+    }
+    updateScrollSegments();
+    updateScrollHud();
+  };
+
+  const fetchSkillsData = async (forceRefresh = false) => {
+    if (!langsListEl && !topicsEl) return;
+
+    let staleCache = null;
+    try {
+      const raw = localStorage.getItem(SKILLS_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.data) staleCache = parsed;
+      }
+    } catch (_) {
+      // Ignore cache errors
+    }
+
+    if (!forceRefresh && staleCache && Date.now() - staleCache.ts < RELEASES_CACHE_TTL) {
+      renderSkillsPanel(staleCache.data);
+      return;
+    }
+
+    try {
+      const repos = await getPublicRepos(forceRefresh);
+      const topicCounts = new Map();
+      repos.forEach((repo) => {
+        if (Array.isArray(repo.topics)) {
+          repo.topics.forEach((topic) => {
+            topicCounts.set(topic, (topicCounts.get(topic) || 0) + 1);
+          });
+        }
+      });
+
+      const langResponses = await Promise.all(
+        repos.slice(0, 20).map(async (repo) => {
+          try {
+            const res = await fetch(`https://api.github.com/repos/${GITHUB_USER}/${encodeURIComponent(repo.name)}/languages`);
+            return res.ok ? await res.json() : {};
+          } catch (_) {
+            return {};
+          }
+        })
+      );
+
+      const langTotals = new Map();
+      langResponses.forEach((obj) => {
+        Object.entries(obj).forEach(([lang, bytes]) => {
+          langTotals.set(lang, (langTotals.get(lang) || 0) + bytes);
+        });
+      });
+
+      const languages = Array.from(langTotals.entries())
+        .map(([name, bytes]) => ({ name, bytes }))
+        .sort((a, b) => b.bytes - a.bytes);
+
+      const topics = Array.from(topicCounts.entries())
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+      const payload = { languages, topics };
+      try {
+        localStorage.setItem(SKILLS_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: payload }));
+      } catch (_) {
+        // Ignore storage quota errors
+      }
+      renderSkillsPanel(payload);
+    } catch (_) {
+      if (staleCache) {
+        renderSkillsPanel(staleCache.data);
+      }
+    }
+  };
+
+  fetchSkillsData(false);
+
+  let lastHeatmapColsMode = getHeatmapDaysCount();
+  window.addEventListener('resize', () => {
+    const mode = getHeatmapDaysCount();
+    if (mode !== lastHeatmapColsMode) {
+      lastHeatmapColsMode = mode;
+      renderHeatmapGrid(lastHeatmapCounts);
+    }
+  }, { passive: true });
 
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = new Date().getFullYear();

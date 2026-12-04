@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Админ-панель — Склад Voxezio</title>
+  <meta name="description" content="Панель управления постами и модерации комментариев блога Voxezio." />
+  <link rel="stylesheet" href="../styles.css" />
+  <script defer src="../gh-auth.js"></script>
+  <script defer src="admin.js"></script>
+  <style>
+    .admin-header {
+      padding: 40px 0 20px;
+    }
+
+    .admin-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .admin-tab {
+      width: auto;
+      padding: 10px 18px;
+      text-align: center;
+    }
+
+    .admin-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding-bottom: 48px;
+    }
+
+    .admin-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .admin-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .admin-label {
+      font-family: var(--font-mc);
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .admin-textarea {
+      resize: vertical;
+      min-height: 110px;
+    }
+
+    .admin-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .admin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 600px;
+      overflow-y: auto;
+      padding-right: 4px;
+      scrollbar-width: thin;
+      scrollbar-color: #353b48 transparent;
+    }
+
+    .admin-item-card {
+      padding: 14px;
+      background: var(--bg-slot);
+      border: 2px solid #08090c;
+      box-shadow:
+        inset 2px 2px 0 rgba(0, 0, 0, 0.65),
+        inset -2px -2px 0 rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .admin-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .admin-item-title {
+      font-family: var(--font-mc);
+      font-size: 1rem;
+      color: #fff;
+    }
+
+    .admin-item-meta {
+      font-family: var(--font-mc);
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    .admin-item-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-xs {
+      width: auto;
+      padding: 6px 10px;
+      font-size: 0.75rem;
+      text-align: center;
+    }
+
+    .btn-danger {
+      color: var(--mc-red);
+      border-color: rgba(255, 85, 85, 0.45);
+    }
+
+    .btn-danger:hover {
+      background: rgba(255, 85, 85, 0.14);
+      color: #fff;
+    }
+
+    .status-badge {
+      padding: 2px 8px;
+      font-family: var(--font-mc);
+      font-size: 0.72rem;
+      border: 1px solid #353b48;
+    }
+
+    .status-approved { color: var(--mc-green); border-color: rgba(85, 255, 85, 0.45); }
+    .status-hidden { color: var(--mc-red); border-color: rgba(255, 85, 85, 0.45); }
+    .status-pending { color: var(--mc-gold); border-color: rgba(255, 170, 0, 0.45); }
+
+    .mod-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .premod-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mc);
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      cursor: pointer;
+    }
+
+    .admin-hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 900px) {
+      .admin-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .admin-header {
+        padding: 28px 0 16px;
+      }
+
+      .admin-actions-row .mc-btn,
+      .admin-actions-row .slot-btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="mc-bg-canvas" aria-hidden="true"></canvas>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <div class="navbar-wrap">
+    <nav class="navbar" aria-label="Навигация админ-панели">
+      <a href="../" class="logo" aria-label="VOXEZIO — На главную">
+        <canvas id="mc-avatar-canvas" class="logo-avatar" width="32" height="32" aria-hidden="true"></canvas>
+        <img src="../voxezio.png" alt="VOXEZIO" class="mc-logo-img" />
+      </a>
+
+      <button
+        id="menu-toggle"
+        class="menu-toggle"
+        type="button"
+        aria-label="Открыть меню"
+        aria-expanded="false"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <ul id="nav-links" class="nav-links">
+        <li><a href="../">Главная</a></li>
+        <li><a href="../blog/">Блог</a></li>
+        <li><a href="https://voxezio.github.io/quest/" class="nav-quest">Приключение</a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <main class="container">
+    <section class="admin-header">
+      <div class="section-tag">&gt; ПАНЕЛЬ АДМИНИСТРАТОРА</div>
+      <h1 class="hero-title">Управление <span class="accent">блогом</span></h1>
+      <p class="hero-subtitle">Создание и редактирование записей, экспорт posts.json и модерация комментариев.</p>
+
+      <div id="gh-auth-bar" class="mc-panel" style="padding: 14px 18px; margin-bottom: 18px;"></div>
+    </section>
+
+    <div class="admin-tabs" role="tablist">
+      <button id="tab-posts" type="button" class="slot-btn admin-tab active" role="tab" aria-selected="true">Посты</button>
+      <button id="tab-comments" type="button" class="slot-btn admin-tab" role="tab" aria-selected="false">Комментарии</button>
+    </div>
+
+    <!-- Posts Tab -->
+    <section id="panel-posts" class="admin-grid">
+      <div class="mc-panel">
+        <h3 id="post-form-title">Создать пост</h3>
+        <form id="post-form" class="admin-form">
+          <input type="hidden" id="post-edit-original-id" />
+
+          <label class="admin-field">
+            <span class="admin-label">Заголовок:</span>
+            <input id="post-title" class="mc-input" type="text" placeholder="Название статьи..." required />
+          </label>
+
+          <label class="admin-field">
+            <span class="admin-label">ID (URL-слаг):</span>
+            <input id="post-id" class="mc-input" type="text" placeholder="my-new-post" required />
+          </label>
+
+          <label class="admin-field">
+            <span class="admin-label">Дата (ДД.ММ.ГГГГ):</span>
+            <input id="post-date" class="mc-input" type="text" placeholder="04.12.2026" required />
+          </label>
+
+          <label class="admin-field">
+            <span class="admin-label">Теги (через запятую):</span>
+            <input id="post-tags" class="mc-input" type="text" placeholder="Обновление, Заметки" />
+          </label>
+
+          <label class="admin-field">
+            <span class="admin-label">Краткое описание:</span>
+            <textarea id="post-summary" class="mc-input" rows="2" placeholder="Короткий анонс для карточки..." required></textarea>
+          </label>
+
+          <label class="admin-field">
+            <span class="admin-label">Текст статьи (абзацы разделяйте пустой строкой):</span>
+            <textarea id="post-content" class="mc-input admin-textarea" rows="5" placeholder="Первый абзац...&#10;&#10;Второй абзац..." required></textarea>
+          </label>
+
+          <div class="admin-actions-row">
+            <button type="submit" class="mc-btn mc-btn-green">Сохранить пост</button>
+            <button id="post-cancel-btn" type="button" class="slot-btn btn-xs admin-hidden">Отмена</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="mc-panel">
+        <div class="mod-toolbar">
+          <h3 style="margin-bottom: 0;">Все посты (<span id="posts-count">0</span>)</h3>
+          <div class="admin-item-btns">
+            <button id="publish-gh-btn" type="button" class="mc-btn mc-btn-green btn-xs">Опубликовать в GitHub</button>
+            <button id="export-posts-btn" type="button" class="slot-btn btn-xs">Скачать posts.json</button>
+            <button id="reset-posts-btn" type="button" class="slot-btn btn-xs btn-danger">Сброс</button>
+          </div>
+        </div>
+        <div id="admin-posts-list" class="admin-list"></div>
+      </div>
+    </section>
+
+    <!-- Comments Moderation Tab -->
+    <section id="panel-comments" class="mc-panel admin-hidden" style="margin-bottom: 48px;">
+      <div class="mod-toolbar">
+        <h3 style="margin-bottom: 0;">Комментарии в GitHub Discussions</h3>
+        <button id="refresh-gh-comments-btn" type="button" class="slot-btn btn-xs">Обновить из GitHub</button>
+      </div>
+
+      <div id="admin-comments-list" class="admin-list"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> VOXEZIO — АДМИН-ПАНЕЛЬ</span>
+      <div class="footer-links">
+        <a href="../">Главная</a>
+        <a href="../blog/">Блог</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="mc-toast" class="mc-toast" role="status" aria-live="polite"></div>
+</body>
+</html>
